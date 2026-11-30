@@ -29,6 +29,26 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         if (buffer.Length > MaxFileBytes) return new ImportResult(null, null, "Die Datei ist größer als 100 MB.", []);
         var bytes = buffer.ToArray();
 
+        // A compressed log (COBB Accessport keeps its logs as .csv.gz): unpacked first; the original file stays as it was uploaded.
+        var text = bytes;
+        var parseName = fileName;
+        if (bytes.Length > 2 && bytes[0] == 0x1F && bytes[1] == 0x8B)
+        {
+            try
+            {
+                using var gzip = new System.IO.Compression.GZipStream(new MemoryStream(bytes), System.IO.Compression.CompressionMode.Decompress);
+                using var unpacked = new MemoryStream();
+                await gzip.CopyToAsync(unpacked, ct);
+                if (unpacked.Length > MaxFileBytes * 4) return new ImportResult(null, null, "Die entpackte Datei ist zu groß.", []);
+                text = unpacked.ToArray();
+                parseName = fileName.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? fileName[..^3] : fileName;
+            }
+            catch (InvalidDataException)
+            {
+                return new ImportResult(null, null, "Die gepackte Datei ist beschädigt.", []);
+            }
+        }
+
         var sha = Convert.ToHexStringLower(SHA256.HashData(bytes));
         var duplicate = await db.Logs.AsNoTracking().FirstOrDefaultAsync(l => l.FileSha256 == sha, ct);
         if (duplicate is not null) return new ImportResult(null, duplicate, null, []);
@@ -36,7 +56,7 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         ParsedLog parsed;
         try
         {
-            parsed = LogFileReader.Read(Decode(bytes), fileName);
+            parsed = LogFileReader.Read(Decode(text), parseName);
         }
         catch (LogFormatException ex)
         {
@@ -246,7 +266,7 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
 
                 var isText = channel.Kind == ChannelKind.Text;
                 var own = data.Channels[channel.Index].Skip(from).ToArray();
-                values.Add(Resample(x, own, grid, gap, isText));
+                values.Add(Resampling.Resample(x, own, grid, gap, isText));
                 var labels = channel.LabelsJson is null ? null : JsonSerializer.Deserialize<List<string>>(channel.LabelsJson);
                 columns.Add((name == channel.Name ? channel.Header : $"{channel.Header} ({label})", name, channel.Unit, isText, labels));
             }
@@ -283,32 +303,6 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         await series.WriteAsync(merged.Id, time, values, ct);
         logger.LogInformation("Merged {Count} logs into log {Id} ({Rows} rows, {Channels} channels)", sources.Count, merged.Id, time.Length, columns.Count);
         return merged;
-    }
-
-    /// <summary>
-    /// The values of one channel (at its own <paramref name="x"/>, rising) at every x of <paramref name="grid"/> (rising): linear between two
-    /// rows that are at most <paramref name="gap"/> apart, the last value for text, no value outside its rows or inside a gap.
-    /// </summary>
-    internal static float[] Resample(double[] x, float[] values, double[] grid, double gap, bool isText)
-    {
-        var result = new float[grid.Length];
-        var i = 0;
-        for (var k = 0; k < grid.Length; k++)
-        {
-            var g = grid[k];
-            while (i + 1 < x.Length && x[i + 1] <= g) i++;
-            if (x.Length == 0 || g < x[0] || g > x[^1]) { result[k] = float.NaN; continue; }
-            if (x[i] == g) { result[k] = values[i]; continue; }
-            if (i + 1 >= x.Length || x[i + 1] - x[i] > gap) { result[k] = float.NaN; continue; }
-            var a = values[i];
-            var b = values[i + 1];
-            if (isText) { result[k] = a; continue; }
-            if (float.IsNaN(a) || float.IsNaN(b)) { result[k] = float.NaN; continue; }
-            var f = (g - x[i]) / (x[i + 1] - x[i]);
-            result[k] = (float)(a + (b - a) * f);
-        }
-
-        return result;
     }
 
     /// <summary>The runs of a log (pedal at or above the threshold), for the button "Lauf erkennen".</summary>

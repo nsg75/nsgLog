@@ -1,4 +1,4 @@
-using NsgLog.Web.Services;
+using NsgLog.Web.Import;
 
 namespace NsgLog.Tests;
 
@@ -10,7 +10,7 @@ public sealed class MergeTests
         double[] x = [0, 1, 2, 10, 11];
         float[] v = [0, 10, 20, 100, 110];
         double[] grid = [-1, 0, 0.5, 1.5, 2, 6, 10.5, 12];
-        var r = LogService.Resample(x, v, grid, gap: 2, isText: false);
+        var r = Resampling.Resample(x, v, grid, gap: 2, isText: false);
 
         Assert.True(float.IsNaN(r[0]));      // before its first row
         Assert.Equal(0f, r[1]);
@@ -27,7 +27,7 @@ public sealed class MergeTests
     {
         double[] x = [0, 1, 2];
         float[] v = [0, 1, 0];
-        var r = LogService.Resample(x, v, [0.4, 1.6], gap: 2, isText: true);
+        var r = Resampling.Resample(x, v, [0.4, 1.6], gap: 2, isText: true);
 
         Assert.Equal([0f, 1f], r);
     }

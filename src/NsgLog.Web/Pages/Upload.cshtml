@@ -40,7 +40,7 @@
         <div asp-validation-summary="All" class="mat-text-danger"></div>
         <div class="mat-field">
             <label class="mat-label" for="files">Log-Dateien</label>
-            <input class="mat-input" id="files" type="file" name="Files" accept=".csv,.txt,.log,.vbo,text/csv,text/plain" multiple required />
+            <input class="mat-input" id="files" type="file" name="Files" accept=".csv,.txt,.log,.vbo,.msl,.gz,text/csv,text/plain" multiple required />
             <p class="mat-muted mat-m-0">Mehrere Dateien auf einmal gehen. Eine Datei, die schon hochgeladen wurde, wird erkannt und nicht doppelt angelegt.</p>
         </div>
         <label class="mat-check"><input type="checkbox" name="Release" value="true" checked="@Model.Release" /><span class="mat-check__text">Direkt freigeben (sonst landen die Logs unter Entwürfe)</span></label>

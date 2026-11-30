@@ -24,6 +24,29 @@ Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
   neuen Log mit allen Kanälen auf einer Zeitachse zusammenführen; die Originale bleiben.
 - **Ortsdaten** (Breiten- und Längengrad) sieht nur, wer angemeldet ist – in öffentlichen Logs und Vergleichen fehlen sie.
 
+## Unterstützte Formate
+
+nsgLog liest CSV-Dateien allgemein (die Spalten kommen aus der Datei) und VBO mit einem eigenen Leser. Geprüft:
+
+| Logger | Prüfung | Besonderheit, die nsgLog behandelt |
+|---|---|---|
+| MHD | echte Logs | `#Schlüssel: Wert`, `(*C)` = °C, letzte Spalte mit dem Tune-Namen → Metadaten |
+| RaceBox (CSV, VBO) | echte Logs | `Schlüssel,Wert` vor der Tabelle, ISO-Zeit in UTC, Einheiten, Positionen in Minuten (VBO) |
+| bootmod3 | Beispiel nach Recherche | Einheiten in `[ ]` ohne Leerzeichen |
+| JB4 | Beispiel nach Recherche | Einstellungszeilen über der Tabelle, Zeit in Zehntelsekunden |
+| COBB Accessport | Beispiel nach Recherche | Spalte `AP Info:[…]` → Metadaten, on/off-Spalten, `.csv.gz` |
+| VCDS | Beispiel nach Recherche | Gruppen-, Namen- und Einheitenzeile, eine Zeitspalte je Messwert |
+| Torque Pro | Beispiel nach Recherche | `-` als Platzhalter, Zeit als Text |
+| OBDLink | Beispiel nach Recherche | `# StartTime = …` |
+| Car Scanner | Beispiel nach Recherche | ein Wert pro Zeile (`SECONDS;PID;VALUE;UNITS`) → eine Spalte pro Wert |
+| RaceChrono (CSV v3) | Beispiel nach Recherche | Einheiten- und Quellenzeile, Unix-Zeit, doppelte Namen |
+| AiM, MoTeC i2, Link PCLink | Beispiel nach Recherche | Metadatenzeilen (auch zwei Paare pro Zeile), Einheitenzeile, Werte in Anführungszeichen |
+| ECUMaster, HP Tuners (CSV-Export) | Beispiel nach Recherche | lückenhafte Spalten werden zwischen ihren Werten aufgefüllt; Abschnitte `[…]` |
+| EvoScan, Tactrix, RomRaider, ME7Logger, MegaSquirt (.msl), Hondata, SimosTools | Beispiel nach Recherche | Zählerspalten, Millisekunden, Dezimalkomma mit `;`, Kopfzeilen über mehrere Zeilen, `MARK`-Zeilen |
+
+Noch nicht: Haltech NSP (die Rohwerte müssen je Kanaltyp umgerechnet werden) und Binärformate (MoTeC `.ld`, AiM `.xrk`, HP Tuners `.hpl`,
+MegaSquirt `.mlg`, Link `.llg`, Hondata `.fpdl`/`.kdl`, Dragy `.dragy`). Für die „nach Recherche“ geprüften Formate fehlt noch ein echtes Log.
+
 ## Einstellungen
 
 | Variable | Bedeutung |

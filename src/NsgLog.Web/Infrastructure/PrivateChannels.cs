@@ -11,6 +11,6 @@ public static partial class PrivateChannels
     public static bool IsPrivate(string name) => PositionRegex().IsMatch(name.Trim());
 
     // The whole name is the position (with a unit after it at most): "Latitude", "GPS Lat", "Longitude (°)", "lon" – not "Lat Accel" or "Long. Accel".
-    [GeneratedRegex(@"^((gps[ _-]?)?(latitude|longitude|breitengrad|längengrad)|gps[ _-]?(lat|lon|lng|long)|lat|lon|lng|geo[ _-]?(breite|länge))\s*([\(\[].*[\)\]])?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^((gps[ _-]?)?(latitude|longitude|longtitude|breitengrad|längengrad)|gps[ _-]?(lat|lon|lng|long)|lat|lon|lng|geo[ _-]?(breite|länge))\s*([\(\[].*[\)\]])?$", RegexOptions.IgnoreCase)]
     private static partial Regex PositionRegex();
 }

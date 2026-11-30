@@ -17,8 +17,9 @@ public sealed class CsvLogReaderTests
     {
         var log = CsvLogReader.Read(Mhd, "2026-06-18_08_33_08_00001234_my_map_v4.mhd.csv");
 
-        Assert.Equal(["Accel Ped. Pos.", "Boost", "IAT", "Gear", "Timing Cyl. 1", "MHD 5.24 00001234 my_map_v4.mhd"], log.Channels.Select(c => c.Name));
-        Assert.Equal(["%", "Bar", "°C", null, null, null], log.Channels.Select(c => c.Unit));
+        // The last column only names logger and map (its value is always 0): it goes to the metadata, not into the channels.
+        Assert.Equal(["Accel Ped. Pos.", "Boost", "IAT", "Gear", "Timing Cyl. 1"], log.Channels.Select(c => c.Name));
+        Assert.Equal(["%", "Bar", "°C", null, null], log.Channels.Select(c => c.Unit));
         Assert.Equal(4, log.Time.Length);
         Assert.Equal(0, log.Time[0]);
         Assert.Equal(835.068, log.TimeOffset, 3);
