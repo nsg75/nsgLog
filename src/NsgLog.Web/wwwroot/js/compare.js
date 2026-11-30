@@ -61,10 +61,10 @@
   function markDirty() {
     if (!meta.owner) return;
     dirty = true;
-    const save = $('[data-save]');
-    if (save) save.disabled = false;
-    const state = $('[data-save-state]');
-    if (state) state.textContent = 'Nicht gespeichert';
+    const button = $('[data-save]');
+    if (button) button.disabled = false;
+    const label = $('[data-save-state]');
+    if (label) label.textContent = 'Nicht gespeichert';
   }
 
   // ---- data ----------------------------------------------------------------------------------------------------------------------------
@@ -86,6 +86,8 @@
   }
 
   const values = (it, name) => { const c = it.byName.get(name); return c ? it.cache.get(c.i) : null; };
+  // The chosen channels this log has: a log without one draws no line and has no entry in the legend for it.
+  const colsOf = (it) => names.filter((n) => it.byName.has(n));
   // The gear channel of a log (by its name), to end a line over the RPM at the first shift.
   const gearOf = (it) => it.channels.find((c) => /\bgear\b|\bgang\b/i.test(c.name) && !c.text)?.name ?? null;
 
@@ -99,7 +101,8 @@
   // Over a channel: from the start while it rises (the first drop of more than 5 % is a shift and ends the line).
   function tableOf(it) {
     const t = it.time;
-    const ys = names.map(() => []);
+    const cols = colsOf(it);
+    const ys = cols.map(() => []);
     const xs = [];
     const from = firstIndex(t, it.start);
     if (!xAxis) {
@@ -108,7 +111,7 @@
       for (let r = from; r < t.length; r++) {
         if (r > from && t[r] - t[r - 1] > gap) { xs.push(t[r - 1] - it.start + it.offset + step); ys.forEach((y) => y.push(null)); }
         xs.push(t[r] - it.start + it.offset);
-        names.forEach((n, k) => { const v = values(it, n); ys[k].push(v ? v[r] : null); });
+        cols.forEach((n, k) => { const v = values(it, n); ys[k].push(v ? v[r] : null); });
       }
     } else {
       const xv = values(it, xAxis);
@@ -128,7 +131,7 @@
           if (x <= last) continue;
           last = x;
           xs.push(x);
-          names.forEach((n, k) => { const v = values(it, n); ys[k].push(v ? v[r] : null); });
+          cols.forEach((n, k) => { const v = values(it, n); ys[k].push(v ? v[r] : null); });
         }
       }
     }
@@ -174,11 +177,11 @@
         seen.add(key);
       }
     });
-    items.forEach((it, n) => names.forEach((name, k) => series.push({
+    items.forEach((it, n) => colsOf(it).forEach((name) => series.push({
       label: names.length > 1 ? `${it.title} · ${name}` : it.title,
       scale: `u:${unitOf(name) || name}`,
       stroke: colorOf(n),
-      dash: DASHES[k % DASHES.length],
+      dash: DASHES[names.indexOf(name) % DASHES.length],
       width: n === active && moving ? 2.5 : 1.5,
       spanGaps: false,
       points: { show: false },
@@ -201,7 +204,7 @@
     const tables = items.map(tableOf);
     const data = tables.some((t) => t[0].length)
       ? uPlot.join(tables)
-      : [[0], ...items.flatMap(() => names.map(() => [null]))];
+      : [[0], ...items.flatMap((it) => colsOf(it).map(() => [null]))];
     return { data, tables };
   }
 
@@ -210,6 +213,8 @@
   async function draw(keepRange = true) {
     renderLogs();
     renderList();
+    const merge = $('[data-merge]');
+    if (merge) merge.hidden = items.length < 2;
     if (!names.length || !items.length) {
       if (plot) { plot.destroy(); plot = null; }
       emptyEl.hidden = false;
@@ -351,7 +356,8 @@
           const i = nearest(table[0], x);
           // Only a row close to the cursor counts (not the end of a log that stopped earlier).
           const tol = xAxis ? Math.max(50, Math.abs(x) * 0.02) : Math.max((it.interval || 0.1) * 2, 0.2);
-          if (i >= 0 && Math.abs(table[0][i] - x) <= tol) v = table[k + 1][i];
+          const col = colsOf(it).indexOf(name);
+          if (col >= 0 && i >= 0 && Math.abs(table[0][i] - x) <= tol) v = table[col + 1][i];
         }
         if (n === 0) ref = v;
         const td = document.createElement('td');
@@ -560,6 +566,15 @@
   function renderPresets() {
     const box = $('[data-presets]');
     box.textContent = '';
+    // Logs of different loggers (e.g. MHD and RaceBox) have no channel in common, but each knows when it was recorded.
+    if (items.length > 1 && items.every((it) => it.recordedAt)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mat-btn mat-btn--ghost mat-btn--sm';
+      b.textContent = 'Nach Uhrzeit';
+      b.addEventListener('click', alignByClock);
+      box.append(b);
+    }
     for (const p of presets()) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -610,18 +625,55 @@
   }
   $('[data-align]').addEventListener('click', align);
 
-  // ---- saving (owner) ------------------------------------------------------------------------------------------------------------------
-  $('[data-save]')?.addEventListener('click', async () => {
+  // Every log on the clock: the first one at 0, the others by how much later (or earlier) they were recorded. The clocks of two loggers
+  // agree only to about a second, so the result is a start for the fine adjustment by dragging or with the arrows.
+  function alignByClock() {
+    const ref = Date.parse(items[0].recordedAt);
+    for (const it of items) {
+      it.start = 0;
+      it.offset = Math.round((Date.parse(it.recordedAt) - ref)) / 1000;
+    }
+    if (xAxis) { xAxis = ''; xSelect.value = ''; }
+    $('[data-align-result]').textContent = 'Nach Uhrzeit ausgerichtet. Die Uhren zweier Logger gehen oft um eine Sekunde auseinander: fein nachjustieren mit „Verschieben“ oder den Pfeilen.';
+    range = null;
+    markDirty();
+    draw(false);
+  }
+
+  // ---- saving and merging (owner) ------------------------------------------------------------------------------------------------------
+  const state = () => ({ title: null, xAxis: xAxis || null, channels: names, items: items.map((it) => ({ logPublicId: it.publicId, start: it.start, offset: it.offset })) });
+
+  async function post(handler, body) {
     const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
-    const body = { title: null, xAxis: xAxis || null, channels: names, items: items.map((it) => ({ logPublicId: it.publicId, start: it.start, offset: it.offset })) };
-    const res = await fetch(`/v/${encodeURIComponent(meta.publicId)}?handler=Save`, {
+    return fetch(`/v/${encodeURIComponent(meta.publicId)}?handler=${handler}`, {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', RequestVerificationToken: token || '' },
       body: JSON.stringify(body),
     });
-    const state = $('[data-save-state]');
-    if (res.ok) { dirty = false; $('[data-save]').disabled = true; state.textContent = 'Gespeichert'; }
-    else state.textContent = 'Speichern fehlgeschlagen';
+  }
+
+  async function save() {
+    const res = await post('Save', state());
+    const label = $('[data-save-state]');
+    if (res.ok) { dirty = false; $('[data-save]').disabled = true; label.textContent = 'Gespeichert'; }
+    else label.textContent = 'Speichern fehlgeschlagen';
+    return res.ok;
+  }
+  $('[data-save]')?.addEventListener('click', save);
+
+  // The comparison is saved first (its alignment is what the merged log is made of), then the new log opens.
+  const mergeButton = $('[data-merge]');
+  mergeButton?.addEventListener('click', async () => {
+    mergeButton.disabled = true;
+    try {
+      if (dirty && !(await save())) return;
+      const res = await post('Merge', state());
+      const answer = await res.json().catch(() => ({}));
+      if (res.ok && answer.url) { window.location.href = answer.url; return; }
+      $('[data-save-state]').textContent = answer.error || 'Zusammenführen fehlgeschlagen';
+    } finally {
+      mergeButton.disabled = false;
+    }
   });
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 

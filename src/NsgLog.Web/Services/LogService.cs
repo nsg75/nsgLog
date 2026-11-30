@@ -36,7 +36,7 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         ParsedLog parsed;
         try
         {
-            parsed = CsvLogReader.Read(Decode(bytes), fileName);
+            parsed = LogFileReader.Read(Decode(bytes), fileName);
         }
         catch (LogFormatException ex)
         {
@@ -46,7 +46,7 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         var log = new LogEntry
         {
             PublicId = NewPublicId(),
-            Title = DefaultTitle(parsed.RecordedAt, fileName),
+            Title = DefaultTitle(parsed.RecordedAt, fileName, parsed.Source),
             OriginalFileName = Path.GetFileName(fileName),
             FileSha256 = sha,
             FileSize = bytes.Length,
@@ -199,6 +199,118 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         return log;
     }
 
+    /// <summary>
+    /// Merges several logs into a new one, aligned as a comparison aligns them: a log is taken from its start on at x = time − start + offset.
+    /// The new log has every x of every log (so nothing is lost of a faster logger); each log's channels are interpolated onto them
+    /// (numbers linearly, text as the last value), only between two of its own rows that are close (no line across a gap of the
+    /// recording) and never beyond its own first and last row. A name that is already taken gets the logger or title of its log added.
+    /// The logs stay as they are.
+    /// </summary>
+    public async Task<LogEntry?> MergeAsync(IReadOnlyList<ComparisonItemState> parts, CancellationToken ct)
+    {
+        var sources = new List<(LogEntry Log, SeriesData Data, double[] X, int From)>();
+        foreach (var part in parts.DistinctBy(p => p.LogPublicId).Take(ComparisonService.MaxLogs))
+        {
+            var log = await db.Logs.Include(l => l.Channels.OrderBy(c => c.Index)).FirstOrDefaultAsync(l => l.PublicId == part.LogPublicId, ct);
+            if (log is null) continue;
+            var data = await series.ReadAsync(log.Id, log.Channels.Select(c => c.Index), ct);
+            var from = Array.FindIndex(data.Time, t => t >= part.Start);
+            if (from < 0) continue;
+            var x = data.Time.Skip(from).Select(t => Math.Round(t - part.Start + part.Offset, 4)).ToArray();
+            sources.Add((log, data, x, from));
+        }
+
+        if (sources.Count < 2) return null;
+
+        // Every x of every log, once.
+        var grid = sources.SelectMany(s => s.X).Distinct().Order().ToArray();
+        var origin = grid[0];
+        var time = grid.Select(x => Math.Round(x - origin, 6)).ToArray();
+
+        var columns = new List<(string Header, string Name, string? Unit, bool IsText, IReadOnlyList<string>? Labels)>();
+        var values = new List<float[]>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var metadata = new Dictionary<string, string>();
+        foreach (var (log, data, x, from) in sources)
+        {
+            var label = log.Source ?? log.Title;
+            var gap = Math.Max(log.SampleInterval * 5, 0.5);
+            foreach (var channel in log.Channels.OrderBy(c => c.Index))
+            {
+                var name = channel.Name;
+                if (!names.Add(name))
+                {
+                    name = $"{channel.Name} ({label})";
+                    for (var n = 2; !names.Add(name); n++) name = $"{channel.Name} ({label} {n})";
+                }
+
+                var isText = channel.Kind == ChannelKind.Text;
+                var own = data.Channels[channel.Index].Skip(from).ToArray();
+                values.Add(Resample(x, own, grid, gap, isText));
+                var labels = channel.LabelsJson is null ? null : JsonSerializer.Deserialize<List<string>>(channel.LabelsJson);
+                columns.Add((name == channel.Name ? channel.Header : $"{channel.Header} ({label})", name, channel.Unit, isText, labels));
+            }
+
+            foreach (var (key, value) in JsonSerializer.Deserialize<Dictionary<string, string>>(log.MetadataJson) ?? [])
+            {
+                metadata.TryAdd(metadata.ContainsKey(key) ? $"{label}: {key}" : key, value);
+            }
+        }
+
+        var first = sources[0].Log;
+        var titles = string.Join(" + ", sources.Select(s => s.Log.Title));
+        var merged = new LogEntry
+        {
+            PublicId = NewPublicId(),
+            Title = titles.Length <= 200 ? titles : titles[..197] + "…",
+            OriginalFileName = first.OriginalFileName,
+            Status = sources.All(s => s.Log.Status == LogStatus.Released) ? LogStatus.Released : LogStatus.Draft,
+            IsPublic = sources.All(s => s.Log.IsPublic),
+            RecordedAt = first.RecordedAt,
+            Duration = time[^1],
+            SampleInterval = CsvLogReader.MedianStep(time),
+            SampleCount = time.Length,
+            ChannelCount = columns.Count,
+            Source = string.Join(" + ", sources.Select(s => s.Log.Source ?? "CSV").Distinct()),
+            MapName = sources.Select(s => s.Log.MapName).FirstOrDefault(m => m is not null),
+            MetadataJson = JsonSerializer.Serialize(metadata),
+            Notes = "Zusammengeführt aus: " + string.Join(", ", sources.Select(s => s.Log.Title)),
+            Channels = BuildChannels(columns, values),
+        };
+
+        db.Logs.Add(merged);
+        await db.SaveChangesAsync(ct);
+        await series.WriteAsync(merged.Id, time, values, ct);
+        logger.LogInformation("Merged {Count} logs into log {Id} ({Rows} rows, {Channels} channels)", sources.Count, merged.Id, time.Length, columns.Count);
+        return merged;
+    }
+
+    /// <summary>
+    /// The values of one channel (at its own <paramref name="x"/>, rising) at every x of <paramref name="grid"/> (rising): linear between two
+    /// rows that are at most <paramref name="gap"/> apart, the last value for text, no value outside its rows or inside a gap.
+    /// </summary>
+    internal static float[] Resample(double[] x, float[] values, double[] grid, double gap, bool isText)
+    {
+        var result = new float[grid.Length];
+        var i = 0;
+        for (var k = 0; k < grid.Length; k++)
+        {
+            var g = grid[k];
+            while (i + 1 < x.Length && x[i + 1] <= g) i++;
+            if (x.Length == 0 || g < x[0] || g > x[^1]) { result[k] = float.NaN; continue; }
+            if (x[i] == g) { result[k] = values[i]; continue; }
+            if (i + 1 >= x.Length || x[i + 1] - x[i] > gap) { result[k] = float.NaN; continue; }
+            var a = values[i];
+            var b = values[i + 1];
+            if (isText) { result[k] = a; continue; }
+            if (float.IsNaN(a) || float.IsNaN(b)) { result[k] = float.NaN; continue; }
+            var f = (g - x[i]) / (x[i + 1] - x[i]);
+            result[k] = (float)(a + (b - a) * f);
+        }
+
+        return result;
+    }
+
     /// <summary>The runs of a log (pedal at or above the threshold), for the button "Lauf erkennen".</summary>
     public async Task<IReadOnlyList<TimeRange>> DetectRunsAsync(LogEntry log, CancellationToken ct)
     {
@@ -284,8 +396,13 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         }
     }
 
-    private static string DefaultTitle(DateTime? recordedAt, string fileName)
-        => recordedAt is { } at ? at.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : Path.GetFileNameWithoutExtension(fileName);
+    // "06.06.2026 12:11 · RaceBox": the moment, and the logger when it is known (two loggers of one run have the same moment).
+    private static string DefaultTitle(DateTime? recordedAt, string fileName, string? source)
+    {
+        var title = recordedAt is { } at ? at.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : Path.GetFileNameWithoutExtension(fileName);
+        var logger = source?.Split(' ')[0];
+        return logger is { Length: > 0 } && !title.Contains(logger, StringComparison.OrdinalIgnoreCase) ? $"{title} · {logger}" : title;
+    }
 
     private static string Seconds(double s) => s.ToString("0.#", CultureInfo.GetCultureInfo("de-DE")) + " s";
 

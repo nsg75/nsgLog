@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using NsgLog.Web.Data;
+using NsgLog.Web.Infrastructure;
 using NsgLog.Web.Services;
 
 namespace NsgLog.Web.Pages.Compare;
@@ -31,7 +32,7 @@ public sealed class ViewModel(ComparisonService comparisons) : PageModel
             owner = Owner,
             xAxis = comparison.XAxis,
             channels = JsonSerializer.Deserialize<List<string>>(comparison.ChannelsJson) ?? [],
-            items = comparison.Items.OrderBy(i => i.Order).Where(i => i.Log is not null).Select(i => Item(i.Log!, i.Start, i.Offset)),
+            items = comparison.Items.OrderBy(i => i.Order).Where(i => i.Log is not null).Select(i => Item(i.Log!, i.Start, i.Offset, Owner)),
             candidates = candidates.Select(l => new { publicId = l.PublicId, title = l.Title, duration = l.Duration }),
         });
         return Page();
@@ -42,13 +43,23 @@ public sealed class ViewModel(ComparisonService comparisons) : PageModel
     {
         if (!Owner) return Forbid();
         var entry = await logs.FindByPublicIdAsync(log, ct);
-        return entry is null ? NotFound() : new JsonResult(Item(entry, 0, 0));
+        return entry is null ? NotFound() : new JsonResult(Item(entry, 0, 0, Owner));
     }
 
     public async Task<IActionResult> OnPostSaveAsync(string publicId, [FromBody] ComparisonState state, CancellationToken ct)
     {
         if (!Owner) return Forbid();
         return await comparisons.SaveAsync(publicId, state, ct) ? new JsonResult(new { saved = true }) : NotFound();
+    }
+
+    /// <summary>The logs of the comparison, aligned as they are on the page, as one new log; answers where it is.</summary>
+    public async Task<IActionResult> OnPostMergeAsync(string publicId, [FromBody] ComparisonState state, [FromServices] LogService logs, CancellationToken ct)
+    {
+        if (!Owner) return Forbid();
+        var merged = await logs.MergeAsync(state.Items, ct);
+        return merged is null
+            ? BadRequest(new { error = "Zum Zusammenführen braucht es mindestens zwei Logs mit Werten ab ihrem Start." })
+            : new JsonResult(new { url = $"/l/{merged.PublicId}" });
     }
 
     public async Task<IActionResult> OnPostUpdateAsync(string publicId, string title, bool isPublic, CancellationToken ct)
@@ -66,7 +77,7 @@ public sealed class ViewModel(ComparisonService comparisons) : PageModel
         return Redirect("/Compare");
     }
 
-    private static object Item(LogEntry log, double start, double offset) => new
+    private static object Item(LogEntry log, double start, double offset, bool owner) => new
     {
         publicId = log.PublicId,
         title = log.Title,
@@ -74,7 +85,9 @@ public sealed class ViewModel(ComparisonService comparisons) : PageModel
         offset,
         duration = log.Duration,
         interval = log.SampleInterval,
-        channels = log.Channels.OrderBy(c => c.Index).Select(c => new
+        // The local time of the first row (from the file name or the time column), for "Nach Uhrzeit ausrichten".
+        recordedAt = log.RecordedAt?.ToString("yyyy-MM-ddTHH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture),
+        channels = log.Channels.OrderBy(c => c.Index).Where(c => owner || !PrivateChannels.IsPrivate(c.Name)).Select(c => new
         {
             i = c.Index,
             name = c.Name,

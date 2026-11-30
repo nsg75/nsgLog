@@ -39,6 +39,7 @@
                 <p class="mat-muted mat-m-0 nsg-hint">Start: ab hier wird verglichen (Sekunden des Logs). Versatz: verschiebt das Log auf der Zeitachse.</p>
                 @if (Model.Owner)
                 {
+                    <button type="button" class="mat-btn mat-btn--secondary mat-btn--block" data-merge hidden>@Ui.Icon("layers")<span>Zu einem Log zusammenführen</span></button>
                     <div class="nsg-cmp-add">
                         <select class="mat-select" data-add-select aria-label="Log hinzufügen"><option value="">Log hinzufügen …</option></select>
                         <button type="button" class="mat-btn mat-btn--secondary mat-btn--icon" data-add aria-label="Log hinzufügen" data-tip="Hinzufügen">@Ui.Icon("plus")</button>

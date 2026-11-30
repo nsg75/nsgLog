@@ -29,8 +29,11 @@
     if (pick.length) return pick;
     const usable = channels.filter((c) => !c.constant);
     const find = (re) => usable.find((c) => re.test(c.name));
-    pick = [find(/accel.*ped|pedal|\bped\b/i), find(/\brpm\b|drehzahl/i), find(/^boost(?!.*(target|dev|set))/i)].filter(Boolean).map((c) => c.i);
-    return pick.length ? pick : usable.slice(0, 3).map((c) => c.i);
+    pick = [find(/accel.*ped|pedal|\bped\b/i), find(/\brpm\b|drehzahl/i), find(/^boost(?!.*(target|dev|set))/i), find(/^(gps[ _]?)?speed\b|geschwindigkeit|\bvss\b/i)]
+      .filter(Boolean).slice(0, 3).map((c) => c.i);
+    // Never the position (latitude, longitude) by itself: it says little as a line and much about where someone was.
+    const position = /^((gps[ _-]?)?(latitude|longitude)|lat|lon|lng)\b/i;
+    return pick.length ? pick : usable.filter((c) => !position.test(c.name)).slice(0, 3).map((c) => c.i);
   }
 
   function remember() {

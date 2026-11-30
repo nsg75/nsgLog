@@ -23,8 +23,9 @@ ENV ASPNETCORE_URLS=http://+:8080 \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     NSGLOG_DATA_DIR=/data \
     TZ=Europe/Berlin
+# curl for the health check; tzdata so that the times of a logger in UTC (RaceBox) become the local time of TZ.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl \
+ && apt-get install -y --no-install-recommends curl tzdata \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish ./

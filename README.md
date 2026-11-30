@@ -7,8 +7,10 @@ Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
 
 ## Was es kann (Stufen 1 bis 3)
 
-- **Import ohne feste Spalten**: Trennzeichen, Dezimalkomma, Zeilen `#Schlüssel: Wert`, Kopfzeile `Name (Einheit)`, Zeitspalte und Text-Spalten
-  werden aus jeder Datei gelesen. MHD wird zusätzlich erkannt (Version, Map). Doppelte Dateien werden erkannt, die Originaldatei bleibt erhalten.
+- **Import ohne feste Spalten**: Trennzeichen, Dezimalkomma, Metadaten vor der Tabelle (`#Schlüssel: Wert`, `Schlüssel,Wert`), Kopfzeile
+  `Name (Einheit)` oder `Name [Einheit]`, eine Zeile mit Einheiten unter den Namen, die Zeitspalte (Sekunden, Millisekunden, Uhrzeit, ISO-Zeitstempel)
+  und Text-Spalten werden aus jeder Datei gelesen. Erkannt werden zusätzlich MHD (Version, Map) und RaceBox (Einheiten). **VBO** (Racelogic VBOX,
+  Export von RaceBox, Dragy, RaceChrono …) hat einen eigenen Leser. Doppelte Dateien werden erkannt, die Originaldatei bleibt erhalten.
 - **Einzelansicht**: Kanäle ein- und ausblenden (die Auswahl wird für das nächste Log gemerkt), eine Y-Achse pro Einheit, Lücken der Aufzeichnung,
   Zoomen per Ziehen oder Knopf, Werte am Cursor, Min/Max/Ø/Anfang/Ende/Differenz für den sichtbaren Bereich.
 - **Lauf erkennen** (Gaspedal ab 95 %, Schaltpausen bis 1,5 s überbrückt) und **Bereich als neues Log speichern** (das Original bleibt).
@@ -18,6 +20,9 @@ Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
 - **Vergleich** von bis zu 8 Logs (`/v/<id>`): pro Log ein Startpunkt und ein Versatz, Verschieben per Ziehen in der Grafik oder in 0,1-s-Schritten,
   automatisch ausrichten an einem Ereignis (z. B. Vollgas, Drehzahl 3.000, Gangwechsel), X-Achse Zeit oder ein Kanal wie die Drehzahl (bis zum ersten
   Schaltvorgang), Werte aller Logs am Cursor mit Differenz zum ersten. Gespeicherte Vergleiche haben einen eigenen öffentlichen Link.
+- **Zusammenführen**: Logs verschiedener Logger (z. B. MHD und RaceBox) im Vergleich nach Uhrzeit ausrichten, fein nachschieben und zu einem
+  neuen Log mit allen Kanälen auf einer Zeitachse zusammenführen; die Originale bleiben.
+- **Ortsdaten** (Breiten- und Längengrad) sieht nur, wer angemeldet ist – in öffentlichen Logs und Vergleichen fehlen sie.
 
 ## Einstellungen
 

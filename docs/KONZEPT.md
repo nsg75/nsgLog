@@ -1,6 +1,6 @@
 # nsgLog – Konzept
 
-Stand: 30.11.2026, abgestimmt. Stufen 1 bis 3 sind gebaut (siehe Abschnitt 11).
+Stand: 30.11.2026, abgestimmt. Stufen 1 bis 3 sind gebaut (siehe Abschnitt 11), dazu RaceBox, VBO und Zusammenführen von Logs.
 
 nsgLog speichert Log-Dateien (zum Beispiel aus dem Steuergerät eines Autos), zeigt sie als Grafik und vergleicht sie.
 Vorbild ist die Einzelansicht von Datazap, mit drei Verbesserungen: Ausschnitte als eigenes Log speichern, Logs beim

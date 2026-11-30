@@ -14,7 +14,7 @@ public static class LogEndpoints
         {
             var log = await logs.FindByPublicIdAsync(publicId, ct);
             if (log is null || !CanView(log, http)) return Results.NotFound();
-            var data = await series.ReadAsync(log.Id, Channels(ch), ct);
+            var data = await series.ReadAsync(log.Id, Visible(log, Channels(ch), http), ct);
             // Never cached: whether the log is public may change at any time.
             http.Response.Headers.CacheControl = "private, no-store";
             return Results.Json(new { time = data.Time, values = Values(data) });
@@ -28,7 +28,7 @@ public static class LogEndpoints
             var comparison = await comparisons.FindAsync(comparisonId, ct);
             var log = comparison?.Items.Select(i => i.Log).FirstOrDefault(l => l?.PublicId == publicId);
             if (comparison is null || log is null || !(comparison.IsPublic || http.User.Identity?.IsAuthenticated == true)) return Results.NotFound();
-            var data = await series.ReadAsync(log.Id, Channels(ch), ct);
+            var data = await series.ReadAsync(log.Id, Visible(log, Channels(ch), http), ct);
             http.Response.Headers.CacheControl = "private, no-store";
             return Results.Json(new { time = data.Time, values = Values(data) });
         }).AllowAnonymous();
@@ -48,6 +48,12 @@ public static class LogEndpoints
             return Results.File(await logs.ExportCsvAsync(log, ct), "text/csv", name);
         }).RequireAuthorization();
     }
+
+    /// <summary>The asked channels a visitor may have: everything for a signed-in person, nothing that says where (GPS) for anyone else.</summary>
+    private static List<int> Visible(LogEntry log, List<int> asked, HttpContext http)
+        => http.User.Identity?.IsAuthenticated == true
+            ? asked
+            : asked.Where(i => log.Channels.FirstOrDefault(c => c.Index == i) is { } c && !Infrastructure.PrivateChannels.IsPrivate(c.Name)).ToList();
 
     /// <summary>The channel indexes of <c>?ch=0,3,7</c> (at most 64).</summary>
     private static List<int> Channels(string? ch)

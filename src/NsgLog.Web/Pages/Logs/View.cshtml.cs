@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using NsgLog.Web.Analysis;
 using NsgLog.Web.Data;
 using NsgLog.Web.Endpoints;
+using NsgLog.Web.Infrastructure;
 using NsgLog.Web.Services;
 
 namespace NsgLog.Web.Pages.Logs;
@@ -47,7 +48,7 @@ public sealed partial class ViewModel(LogService logs) : PageModel
             duration = log.Duration,
             interval = log.SampleInterval,
             owner = Owner,
-            channels = log.Channels.OrderBy(c => c.Index).Select(c => new
+            channels = log.Channels.OrderBy(c => c.Index).Where(c => Owner || !PrivateChannels.IsPrivate(c.Name)).Select(c => new
             {
                 i = c.Index,
                 name = c.Name,
