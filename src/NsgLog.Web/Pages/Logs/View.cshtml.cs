@@ -13,25 +13,30 @@ namespace NsgLog.Web.Pages.Logs;
 
 /// <summary>
 /// One log: the chart with the channels to choose, the statistics of the visible range, the runs, and saving a range as a new log.
-/// Open without signing in while the log is released and public; changing it needs a signed-in person.
+/// Who sees it follows its visibility (<see cref="Access"/>); only its owner changes it and sees where it was driven (GPS) and the VIN.
 /// </summary>
 public sealed partial class ViewModel(LogService logs) : PageModel
 {
     public LogEntry Log { get; private set; } = null!;
-    public bool Owner => User.Identity?.IsAuthenticated == true;
+    /// <summary>The owner looks at it: everything may be changed.</summary>
+    public bool Owner { get; private set; }
+    public bool SignedIn => Viewer.IsSignedIn;
     public string? SourceTitle { get; private set; }
     public string? SourcePublicId { get; private set; }
     public IReadOnlyList<KeyValuePair<string, string>> Metadata { get; private set; } = [];
     public string MetaJson { get; private set; } = "{}";
     [TempData] public string? Message { get; set; }
 
+    private Viewer Viewer => Viewer.Of(User);
+
     public async Task<IActionResult> OnGetAsync(string publicId, CancellationToken ct)
     {
         var log = await logs.FindByPublicIdAsync(publicId, ct);
-        if (log is null || !LogEndpoints.CanView(log, HttpContext)) return NotFound();
+        if (log is null || !Access.CanView(log, Viewer)) return NotFound();
         Log = log;
+        Owner = Access.CanManage(log, Viewer);
 
-        if (log.SourceLogId is { } sourceId && await logs.FindAsync(sourceId, ct) is { } source && (Owner || (source.IsPublic && source.Status == LogStatus.Released)))
+        if (log.SourceLogId is { } sourceId && await logs.FindAsync(sourceId, ct) is { } source && Access.CanView(source, Viewer))
         {
             SourceTitle = source.Title;
             SourcePublicId = source.PublicId;
@@ -39,7 +44,7 @@ public sealed partial class ViewModel(LogService logs) : PageModel
 
         // The VIN (and anything named like it) only for the owner.
         var metadata = JsonSerializer.Deserialize<Dictionary<string, string>>(log.MetadataJson) ?? [];
-        Metadata = metadata.Where(kv => Owner || !PrivateKeyRegex().IsMatch(kv.Key)).ToList();
+        Metadata = metadata.Where(kv => Owner || !PrivateChannels.IsPrivateKey(kv.Key)).ToList();
 
         var runs = await logs.DetectRunsAsync(log, ct);
         MetaJson = JsonSerializer.Serialize(new
@@ -67,9 +72,7 @@ public sealed partial class ViewModel(LogService logs) : PageModel
 
     public async Task<IActionResult> OnPostCutAsync(string publicId, string start, string end, CancellationToken ct)
     {
-        if (!Owner) return Forbid();
-        var log = await logs.FindByPublicIdAsync(publicId, ct);
-        if (log is null) return NotFound();
+        if (await OwnLogAsync(publicId, ct) is not { } log) return NotFound();
         if (!double.TryParse(start, NumberStyles.Float, CultureInfo.InvariantCulture, out var s)
             || !double.TryParse(end, NumberStyles.Float, CultureInfo.InvariantCulture, out var e))
         {
@@ -87,21 +90,17 @@ public sealed partial class ViewModel(LogService logs) : PageModel
         return Redirect($"/l/{cut.PublicId}");
     }
 
-    public async Task<IActionResult> OnPostUpdateAsync(string publicId, string title, string? notes, bool isPublic, CancellationToken ct)
+    public async Task<IActionResult> OnPostUpdateAsync(string publicId, string title, string? notes, Visibility visibility, CancellationToken ct)
     {
-        if (!Owner) return Forbid();
-        var log = await logs.FindByPublicIdAsync(publicId, ct);
-        if (log is null) return NotFound();
-        await logs.UpdateAsync(log.Id, title, notes, isPublic, ct);
+        if (await OwnLogAsync(publicId, ct) is not { } log) return NotFound();
+        await logs.UpdateAsync(log.Id, title, notes, visibility, ct);
         Message = "Gespeichert.";
         return Redirect($"/l/{publicId}");
     }
 
     public async Task<IActionResult> OnPostReleaseAsync(string publicId, CancellationToken ct)
     {
-        if (!Owner) return Forbid();
-        var log = await logs.FindByPublicIdAsync(publicId, ct);
-        if (log is null) return NotFound();
+        if (await OwnLogAsync(publicId, ct) is not { } log) return NotFound();
         await logs.ReleaseAsync(log.Id, ct);
         Message = "Freigegeben: das Log steht jetzt in der Liste.";
         return Redirect($"/l/{publicId}");
@@ -109,16 +108,15 @@ public sealed partial class ViewModel(LogService logs) : PageModel
 
     public async Task<IActionResult> OnPostDeleteAsync(string publicId, CancellationToken ct)
     {
-        if (!Owner) return Forbid();
-        var log = await logs.FindByPublicIdAsync(publicId, ct);
-        if (log is null) return NotFound();
+        if (await OwnLogAsync(publicId, ct) is not { } log) return NotFound();
         var wasDraft = log.Status == LogStatus.Draft;
         await logs.DeleteAsync(log.Id, ct);
         return Redirect(wasDraft ? "/Drafts" : "/");
     }
 
-    public string Seconds(double? value) => value is null ? "–" : value.Value.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + " s";
+    /// <summary>The log of the link when the one who asks owns it; else null (answered as not there).</summary>
+    private async Task<LogEntry?> OwnLogAsync(string publicId, CancellationToken ct)
+        => await logs.FindByPublicIdAsync(publicId, ct) is { } log && Access.CanManage(log, Viewer) ? log : null;
 
-    [GeneratedRegex(@"\b(vin|fin|fahrgestell|chassis)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex PrivateKeyRegex();
+    public string Seconds(double? value) => value is null ? "–" : value.Value.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + " s";
 }

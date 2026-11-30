@@ -78,15 +78,44 @@ public sealed class AccountService(AppDbContext db, ILogger<AccountService> logg
             var baseName = string.IsNullOrWhiteSpace(userName) ? email ?? subject : userName;
             var unique = baseName;
             for (var i = 2; await db.Users.AnyAsync(u => u.UserName == unique, ct); i++) unique = $"{baseName}{i}";
-            user = new User { UserName = unique, ExternalSubject = subject, Email = email, DisplayName = name ?? baseName };
+            // The first person through MatIdentity runs nsgLog (as the local "admin" did before); everyone after is a user.
+            var first = !await db.Users.AnyAsync(u => u.ExternalSubject != null, ct);
+            user = new User { UserName = unique, ExternalSubject = subject, Email = email, DisplayName = name ?? baseName, Role = first ? Roles.Admin : Roles.User };
             db.Users.Add(user);
+            logger.LogInformation("Created the account {UserName} ({Role})", unique, user.Role);
         }
 
         if (!string.IsNullOrWhiteSpace(name)) user.DisplayName = name;
         if (!string.IsNullOrWhiteSpace(email)) user.Email = email;
-        if (!string.IsNullOrWhiteSpace(role)) user.Role = role.Equals("admin", StringComparison.OrdinalIgnoreCase) ? Roles.Admin : role;
+        // When MatIdentity decides the roles of nsgLog, its claim wins: "admin" or "user".
+        if (!string.IsNullOrWhiteSpace(role)) user.Role = role.Equals("admin", StringComparison.OrdinalIgnoreCase) ? Roles.Admin : Roles.User;
         await db.SaveChangesAsync(ct);
         return (user, null);
+    }
+
+    public Task<User?> FindAsync(int id, CancellationToken ct) => db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id, ct);
+
+    /// <summary>The visibility new logs of the user get (his profile).</summary>
+    public async Task SetDefaultVisibilityAsync(int id, Visibility visibility, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(visibility)) visibility = Visibility.Private;
+        await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DefaultVisibility, visibility), ct);
+    }
+
+    public sealed record UserOverview(User User, int Logs, int Drafts, int Comparisons, DateTime? LastSeenUtc);
+
+    /// <summary>Who uses nsgLog, for the administrators: how many logs and comparisons, when last signed in. Nothing of the content.</summary>
+    public async Task<List<UserOverview>> OverviewAsync(CancellationToken ct)
+    {
+        var users = await db.Users.AsNoTracking().OrderBy(u => u.DisplayName).ToListAsync(ct);
+        var logs = await db.Logs.GroupBy(l => new { l.OwnerId, l.Status }).Select(g => new { g.Key.OwnerId, g.Key.Status, Count = g.Count() }).ToListAsync(ct);
+        var comparisons = await db.Comparisons.GroupBy(c => c.OwnerId).Select(g => new { OwnerId = g.Key, Count = g.Count() }).ToListAsync(ct);
+        var seen = await db.Sessions.GroupBy(s => s.UserId).Select(g => new { UserId = g.Key, Last = g.Max(s => s.CreatedUtc) }).ToListAsync(ct);
+        return users.Select(u => new UserOverview(u,
+            logs.Where(l => l.OwnerId == u.Id && l.Status == LogStatus.Released).Sum(l => l.Count),
+            logs.Where(l => l.OwnerId == u.Id && l.Status == LogStatus.Draft).Sum(l => l.Count),
+            comparisons.FirstOrDefault(c => c.OwnerId == u.Id)?.Count ?? 0,
+            seen.FirstOrDefault(s => s.UserId == u.Id)?.Last)).ToList();
     }
 
     public async Task LinkAsync(int userId, string subject, CancellationToken ct)

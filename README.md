@@ -5,7 +5,7 @@ Eine App für MatOS: sieht aus und verhält sich wie die Mat-Apps (MatUi, MatPla
 
 Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-## Was es kann (Stufen 1 bis 3)
+## Was es kann (Stufen 1 bis 3 und mehrere Benutzer)
 
 - **Import ohne feste Spalten**: Trennzeichen, Dezimalkomma, Metadaten vor der Tabelle (`#Schlüssel: Wert`, `Schlüssel,Wert`), Kopfzeile
   `Name (Einheit)` oder `Name [Einheit]`, eine Zeile mit Einheiten unter den Namen, die Zeitspalte (Sekunden, Millisekunden, Uhrzeit, ISO-Zeitstempel)
@@ -15,17 +15,22 @@ Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
   Zoomen per Ziehen oder Knopf, Werte am Cursor, Min/Max/Ø/Anfang/Ende/Differenz für den sichtbaren Bereich.
 - **Lauf erkennen** (Gaspedal ab 95 %, Schaltpausen bis 1,5 s überbrückt) und **Bereich als neues Log speichern** (das Original bleibt).
 - **Entwürfe**: Logs, die nicht direkt freigegeben werden, warten unter *Entwürfe*.
-- **Öffentlicher Link** pro Log (`/l/<id>`), ohne Anmeldung sichtbar, solange das Log freigegeben und öffentlich ist; die Fahrgestellnummer bleibt
-  dann verborgen.
+- **Mehrere Benutzer** ([docs/MEHRBENUTZER.md](docs/MEHRBENUTZER.md)): jedes Log, jeder Entwurf und jeder Vergleich hat einen Besitzer und eine
+  Sichtbarkeit wie in MatCan – *Privat* (nur der Besitzer), *Benutzer* (alle Angemeldeten, unter „Von anderen“) oder *Öffentlich* (jeder mit dem
+  Link `/l/<id>`). Ändern, Zuschneiden, Freigeben und Löschen darf nur der Besitzer; Entwürfe sieht nur er. Was jemand nicht sehen darf, antwortet
+  wie etwas, das es nicht gibt. Die Voreinstellung für neue Logs (Standard *Privat*) steht im Profil. Administratoren sehen unter *Benutzer*, wer
+  nsgLog nutzt – aber keine Inhalte anderer.
 - **Vergleich** von bis zu 8 Logs (`/v/<id>`): pro Log ein Startpunkt und ein Versatz, Verschieben per Ziehen in der Grafik oder in 0,1-s-Schritten,
   automatisch ausrichten an einem Ereignis (z. B. Vollgas, Drehzahl 3.000, Gangwechsel), X-Achse Zeit oder ein Kanal wie die Drehzahl (bis zum ersten
-  Schaltvorgang), Werte aller Logs am Cursor mit Differenz zum ersten. Gespeicherte Vergleiche haben einen eigenen öffentlichen Link.
+  Schaltvorgang), Werte aller Logs am Cursor mit Differenz zum ersten. Gespeicherte Vergleiche haben einen eigenen Link und eine eigene
+  Sichtbarkeit; die eigenen Logs darin zeigt ein Vergleich so, wie er sichtbar ist, Logs anderer nur dem, der sie ohnehin sehen darf.
 - **Zusammenführen**: Logs verschiedener Logger (z. B. MHD und RaceBox) im Vergleich **automatisch abgleichen** und zu einem neuen Log mit
   allen Kanälen auf einer Zeitachse zusammenführen; die Originale bleiben. Der Abgleich nimmt die Uhrzeit der Logger als Anker (zwei Handys liegen
   oft 0,5–2 s auseinander) und sucht ±5 s darum die Stelle, an der die relative Änderung von Geschwindigkeit und Drehzahl am besten übereinstimmt
   (im Gang sind beide proportional, die Übersetzung muss man nicht kennen). An echten Logs liegt er etwa 0,3–0,5 s genau; Feinjustieren per
   Ziehen oder Pfeil bleibt möglich.
-- **Ortsdaten** (Breiten- und Längengrad) sieht nur, wer angemeldet ist – in öffentlichen Logs und Vergleichen fehlen sie.
+- **Ortsdaten** (Breiten- und Längengrad), Map und Fahrgestellnummer sieht nur der Besitzer eines Logs – auch beim Zusammenführen mit Logs
+  anderer kommen sie nicht mit.
 
 ## Unterstützte Formate
 

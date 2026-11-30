@@ -1,6 +1,6 @@
 namespace NsgLog.Web.Data;
 
-/// <summary>A person who may sign in. nsgLog has no owners per log: every signed-in person manages all logs.</summary>
+/// <summary>A person who may sign in. Every log and comparison belongs to one person (its owner); an administrator sees the users, not their private logs.</summary>
 public sealed class User
 {
     public int Id { get; set; }
@@ -11,13 +11,27 @@ public sealed class User
     public string? PasswordHash { get; set; }
     /// <summary>The <c>sub</c> of MatIdentity once the account is linked.</summary>
     public string? ExternalSubject { get; set; }
-    public string Role { get; set; } = Roles.Admin;
+    public string Role { get; set; } = Roles.User;
+    /// <summary>The visibility a new log of this person gets (the profile changes it).</summary>
+    public Visibility DefaultVisibility { get; set; } = Visibility.Private;
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 }
 
 public static class Roles
 {
     public const string Admin = "Admin";
+    public const string User = "User";
+}
+
+/// <summary>Who sees a log or a comparison besides its owner (the three steps of sharing in MatCan).</summary>
+public enum Visibility
+{
+    /// <summary>Only the owner.</summary>
+    Private = 0,
+    /// <summary>Every signed-in user of nsgLog (listed under "Von anderen").</summary>
+    Users = 1,
+    /// <summary>Everyone with the link, also without signing in (never listed for them).</summary>
+    Public = 2,
 }
 
 /// <summary>A sign-in. The cookie names it; a session that ended (sign-out, back-channel logout of MatIdentity) signs the next request out.</summary>
@@ -54,8 +68,12 @@ public sealed class LogEntry
     public string? FileSha256 { get; set; }
     public long FileSize { get; set; }
     public LogStatus Status { get; set; } = LogStatus.Draft;
-    /// <summary>The public link works without signing in.</summary>
-    public bool IsPublic { get; set; } = true;
+    /// <summary>Who uploaded, cut out or merged it.</summary>
+    public int OwnerId { get; set; }
+    public User? Owner { get; set; }
+    public Visibility Visibility { get; set; } = Visibility.Private;
+    /// <summary>The switch of version 0.x, kept because older databases have the column: mirrors <see cref="Visibility"/> == Public.</summary>
+    public bool IsPublic { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     /// <summary>When it was recorded (local time of the logger, read from the file name when it has one).</summary>
     public DateTime? RecordedAt { get; set; }
@@ -87,7 +105,12 @@ public sealed class Comparison
     /// <summary>The part of the public address (<c>/v/{PublicId}</c>).</summary>
     public string PublicId { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
-    public bool IsPublic { get; set; } = true;
+    /// <summary>Who made it.</summary>
+    public int OwnerId { get; set; }
+    public User? Owner { get; set; }
+    public Visibility Visibility { get; set; } = Visibility.Private;
+    /// <summary>The switch of version 0.x, kept because older databases have the column: mirrors <see cref="Visibility"/> == Public.</summary>
+    public bool IsPublic { get; set; }
     /// <summary>The channel on the x axis (its name, e.g. "RPM"); null = the time.</summary>
     public string? XAxis { get; set; }
     /// <summary>The names of the channels shown, as a JSON array.</summary>

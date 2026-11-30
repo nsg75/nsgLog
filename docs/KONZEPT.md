@@ -1,6 +1,7 @@
 # nsgLog – Konzept
 
-Stand: 30.11.2026, abgestimmt. Stufen 1 bis 3 sind gebaut (siehe Abschnitt 11), dazu RaceBox, VBO und Zusammenführen von Logs.
+Stand: 30.11.2026, abgestimmt. Stufen 1 bis 3 sind gebaut (siehe Abschnitt 11), dazu RaceBox, VBO, Zusammenführen von Logs und mehrere
+Benutzer (0.5, [MEHRBENUTZER.md](MEHRBENUTZER.md) – ersetzt Abschnitt 1).
 
 nsgLog speichert Log-Dateien (zum Beispiel aus dem Steuergerät eines Autos), zeigt sie als Grafik und vergleicht sie.
 Vorbild ist die Einzelansicht von Datazap, mit drei Verbesserungen: Ausschnitte als eigenes Log speichern, Logs beim
@@ -12,6 +13,9 @@ Mails über MatSMTP, Kachel und Benachrichtigungen in MatOS, installierbar auf d
 ---
 
 ## 1. Wer was darf
+
+> Seit 0.5 gilt [MEHRBENUTZER.md](MEHRBENUTZER.md): Besitzer und Sichtbarkeit (Privat, Benutzer, Öffentlich) statt des Schalters
+> „Öffentlich“. Die Tabelle unten beschreibt den Stand mit einem Benutzer.
 
 | | ohne Anmeldung | angemeldet (nur du) |
 |---|---|---|

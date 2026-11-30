@@ -21,7 +21,8 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
 {
     public const long MaxFileBytes = 100L * 1024 * 1024;
 
-    public async Task<ImportResult> ImportAsync(Stream content, string fileName, bool release, CancellationToken ct)
+    /// <summary>Imports a file as a log of <paramref name="ownerId"/> with the given visibility; the same file of the same owner is not imported twice.</summary>
+    public async Task<ImportResult> ImportAsync(Stream content, string fileName, bool release, int ownerId, Visibility visibility, CancellationToken ct)
     {
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, ct);
@@ -50,7 +51,7 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         }
 
         var sha = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        var duplicate = await db.Logs.AsNoTracking().FirstOrDefaultAsync(l => l.FileSha256 == sha, ct);
+        var duplicate = await db.Logs.AsNoTracking().FirstOrDefaultAsync(l => l.OwnerId == ownerId && l.FileSha256 == sha, ct);
         if (duplicate is not null) return new ImportResult(null, duplicate, null, []);
 
         ParsedLog parsed;
@@ -71,6 +72,8 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
             FileSha256 = sha,
             FileSize = bytes.Length,
             Status = release ? LogStatus.Released : LogStatus.Draft,
+            OwnerId = ownerId,
+            Visibility = visibility,
             RecordedAt = parsed.RecordedAt,
             Duration = parsed.Time.Length > 0 ? parsed.Time[^1] : 0,
             SampleInterval = parsed.SampleInterval,
@@ -101,37 +104,53 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         return new ImportResult(log, null, null, parsed.Warnings);
     }
 
-    public Task<List<LogEntry>> ListAsync(LogStatus status, string? search, CancellationToken ct)
+    /// <summary>The logs of one owner with this status, newest first.</summary>
+    public Task<List<LogEntry>> ListAsync(int ownerId, LogStatus status, string? search, CancellationToken ct)
+        => Search(db.Logs.AsNoTracking().Where(l => l.OwnerId == ownerId && l.Status == status), search)
+            .OrderByDescending(l => l.RecordedAt ?? l.CreatedUtc).ThenByDescending(l => l.Id).ToListAsync(ct);
+
+    /// <summary>The released logs of the others that a signed-in user may see ("Von anderen"), with their owner, newest first.</summary>
+    public Task<List<LogEntry>> ListOthersAsync(int userId, string? search, CancellationToken ct)
+        => Search(db.Logs.AsNoTracking().Include(l => l.Owner)
+                .Where(l => l.OwnerId != userId && l.Status == LogStatus.Released && l.Visibility != Visibility.Private), search, own: false)
+            .OrderByDescending(l => l.RecordedAt ?? l.CreatedUtc).ThenByDescending(l => l.Id).ToListAsync(ct);
+
+    public Task<int> CountAsync(int ownerId, LogStatus status, CancellationToken ct)
+        => db.Logs.CountAsync(l => l.OwnerId == ownerId && l.Status == status, ct);
+
+    /// <summary>All logs with this status, of every owner (the numbers MatOS shows, nothing of their content).</summary>
+    public Task<int> CountAllAsync(LogStatus status, CancellationToken ct) => db.Logs.CountAsync(l => l.Status == status, ct);
+
+    /// <summary>The logs with the text in title or notes; in one's own logs also in file name and map (which others do not see).</summary>
+    private static IQueryable<LogEntry> Search(IQueryable<LogEntry> query, string? search, bool own = true)
     {
-        var query = db.Logs.AsNoTracking().Where(l => l.Status == status);
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var s = search.Trim();
-            query = query.Where(l => EF.Functions.Like(l.Title, $"%{s}%") || EF.Functions.Like(l.OriginalFileName, $"%{s}%")
-                || (l.MapName != null && EF.Functions.Like(l.MapName, $"%{s}%")) || (l.Notes != null && EF.Functions.Like(l.Notes, $"%{s}%")));
-        }
-
-        return query.OrderByDescending(l => l.RecordedAt ?? l.CreatedUtc).ThenByDescending(l => l.Id).ToListAsync(ct);
+        if (string.IsNullOrWhiteSpace(search)) return query;
+        var s = search.Trim();
+        return own
+            ? query.Where(l => EF.Functions.Like(l.Title, $"%{s}%") || EF.Functions.Like(l.OriginalFileName, $"%{s}%")
+                || (l.MapName != null && EF.Functions.Like(l.MapName, $"%{s}%")) || (l.Notes != null && EF.Functions.Like(l.Notes, $"%{s}%")))
+            : query.Where(l => EF.Functions.Like(l.Title, $"%{s}%") || (l.Notes != null && EF.Functions.Like(l.Notes, $"%{s}%")));
     }
-
-    public Task<int> CountAsync(LogStatus status, CancellationToken ct) => db.Logs.CountAsync(l => l.Status == status, ct);
 
     public Task<LogEntry?> FindAsync(int id, CancellationToken ct)
         => db.Logs.Include(l => l.Channels.OrderBy(c => c.Index)).FirstOrDefaultAsync(l => l.Id == id, ct);
 
+    /// <summary>The log of a link, with its channels and owner. The caller checks with <see cref="Access"/> who may see it.</summary>
     public Task<LogEntry?> FindByPublicIdAsync(string publicId, CancellationToken ct)
-        => db.Logs.AsNoTracking().Include(l => l.Channels.OrderBy(c => c.Index)).FirstOrDefaultAsync(l => l.PublicId == publicId, ct);
+        => db.Logs.AsNoTracking().Include(l => l.Owner).Include(l => l.Channels.OrderBy(c => c.Index))
+            .FirstOrDefaultAsync(l => l.PublicId == publicId, ct);
 
     public Task<string?> TitleOfAsync(int id, CancellationToken ct)
         => db.Logs.Where(l => l.Id == id).Select(l => l.Title).FirstOrDefaultAsync(ct);
 
-    public async Task<bool> UpdateAsync(int id, string title, string? notes, bool isPublic, CancellationToken ct)
+    /// <summary>Title, notes and visibility of a log (its owner only: the caller checks).</summary>
+    public async Task<bool> UpdateAsync(int id, string title, string? notes, Visibility visibility, CancellationToken ct)
     {
         var log = await db.Logs.FirstOrDefaultAsync(l => l.Id == id, ct);
         if (log is null) return false;
         log.Title = string.IsNullOrWhiteSpace(title) ? log.Title : title.Trim();
         log.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-        log.IsPublic = isPublic;
+        log.Visibility = Enum.IsDefined(visibility) ? visibility : Visibility.Private;
         await db.SaveChangesAsync(ct);
         return true;
     }
@@ -140,20 +159,20 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         => await db.Logs.Where(l => l.Id == id && l.Status == LogStatus.Draft)
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.Status, LogStatus.Released), ct) > 0;
 
-    /// <summary>Deletes the logs with these public ids (the choice of a list); answers how many there were.</summary>
-    public async Task<int> DeleteManyAsync(IEnumerable<string> publicIds, CancellationToken ct)
+    /// <summary>Deletes the logs of <paramref name="ownerId"/> with these public ids (the choice of a list); answers how many there were.</summary>
+    public async Task<int> DeleteManyAsync(int ownerId, IEnumerable<string> publicIds, CancellationToken ct)
     {
         var wanted = publicIds.Distinct().ToList();
-        var ids = await db.Logs.Where(l => wanted.Contains(l.PublicId)).Select(l => l.Id).ToListAsync(ct);
+        var ids = await db.Logs.Where(l => l.OwnerId == ownerId && wanted.Contains(l.PublicId)).Select(l => l.Id).ToListAsync(ct);
         foreach (var id in ids) await DeleteAsync(id, ct);
         return ids.Count;
     }
 
-    /// <summary>Releases the drafts with these public ids; answers how many were drafts.</summary>
-    public async Task<int> ReleaseManyAsync(IEnumerable<string> publicIds, CancellationToken ct)
+    /// <summary>Releases the drafts of <paramref name="ownerId"/> with these public ids; answers how many were drafts.</summary>
+    public async Task<int> ReleaseManyAsync(int ownerId, IEnumerable<string> publicIds, CancellationToken ct)
     {
         var wanted = publicIds.Distinct().ToList();
-        return await db.Logs.Where(l => wanted.Contains(l.PublicId) && l.Status == LogStatus.Draft)
+        return await db.Logs.Where(l => l.OwnerId == ownerId && wanted.Contains(l.PublicId) && l.Status == LogStatus.Draft)
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.Status, LogStatus.Released), ct);
     }
 
@@ -173,7 +192,7 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
 
     /// <summary>
     /// Saves the range [start, end] of a log as a new log (a cut-out). The source stays as it is; the new log starts at 0, remembers where it
-    /// came from and has the status of its source (a cut-out of a draft is a draft, released with it).
+    /// came from and has the owner, the visibility and the status of its source (a cut-out of a draft is a draft, released with it).
     /// </summary>
     public async Task<LogEntry?> CutAsync(int sourceId, double start, double end, string? title, CancellationToken ct)
     {
@@ -195,7 +214,8 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
             Title = string.IsNullOrWhiteSpace(title) ? $"{source.Title} ({Seconds(first)}–{Seconds(data.Time[rows[^1]])})" : title.Trim(),
             OriginalFileName = source.OriginalFileName,
             Status = source.Status,
-            IsPublic = source.IsPublic,
+            OwnerId = source.OwnerId,
+            Visibility = source.Visibility,
             RecordedAt = source.RecordedAt,
             Duration = time[^1],
             SampleInterval = CsvLogReader.MedianStep(time),
@@ -224,14 +244,18 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
     /// The new log has every x of every log (so nothing is lost of a faster logger); each log's channels are interpolated onto them
     /// (numbers linearly, text as the last value), only between two of its own rows that are close (no line across a gap of the
     /// recording) and never beyond its own first and last row. A name that is already taken gets the logger or title of its log added.
-    /// The logs stay as they are.
+    /// The logs stay as they are. The new log belongs to <paramref name="userId"/>, who must be able to see every log of it; it gets his
+    /// usual visibility, but never a more open one than a log of another owner in it.
     /// </summary>
-    public async Task<LogEntry?> MergeAsync(IReadOnlyList<ComparisonItemState> parts, CancellationToken ct)
+    public async Task<LogEntry?> MergeAsync(IReadOnlyList<ComparisonItemState> parts, int userId, CancellationToken ct)
     {
+        var merger = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (merger is null) return null;
         var sources = new List<(LogEntry Log, SeriesData Data, double[] X, int From)>();
         foreach (var part in parts.DistinctBy(p => p.LogPublicId).Take(ComparisonService.MaxLogs))
         {
-            var log = await db.Logs.Include(l => l.Channels.OrderBy(c => c.Index)).FirstOrDefaultAsync(l => l.PublicId == part.LogPublicId, ct);
+            var log = await db.Logs.VisibleTo(new Viewer(userId)).Include(l => l.Channels.OrderBy(c => c.Index))
+                .FirstOrDefaultAsync(l => l.PublicId == part.LogPublicId, ct);
             if (log is null) continue;
             var data = await series.ReadAsync(log.Id, log.Channels.Select(c => c.Index), ct);
             var from = Array.FindIndex(data.Time, t => t >= part.Start);
@@ -253,10 +277,13 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         var metadata = new Dictionary<string, string>();
         foreach (var (log, data, x, from) in sources)
         {
+            // Of another owner's log the merger gets what he sees of it: no position (GPS), no VIN, no map.
+            var foreign = log.OwnerId != userId;
             var label = log.Source ?? log.Title;
             var gap = Math.Max(log.SampleInterval * 5, 0.5);
             foreach (var channel in log.Channels.OrderBy(c => c.Index))
             {
+                if (foreign && PrivateChannels.IsPrivate(channel.Name)) continue;
                 var name = channel.Name;
                 if (!names.Add(name))
                 {
@@ -273,26 +300,29 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
 
             foreach (var (key, value) in JsonSerializer.Deserialize<Dictionary<string, string>>(log.MetadataJson) ?? [])
             {
+                if (foreign && PrivateChannels.IsPrivateKey(key)) continue;
                 metadata.TryAdd(metadata.ContainsKey(key) ? $"{label}: {key}" : key, value);
             }
         }
 
         var first = sources[0].Log;
+        var mine = sources.Select(s => s.Log).Where(l => l.OwnerId == userId).ToList();
         var titles = string.Join(" + ", sources.Select(s => s.Log.Title));
         var merged = new LogEntry
         {
             PublicId = NewPublicId(),
             Title = titles.Length <= 200 ? titles : titles[..197] + "…",
-            OriginalFileName = first.OriginalFileName,
+            OriginalFileName = mine.FirstOrDefault()?.OriginalFileName ?? "zusammengefuehrt.csv",
             Status = sources.All(s => s.Log.Status == LogStatus.Released) ? LogStatus.Released : LogStatus.Draft,
-            IsPublic = sources.All(s => s.Log.IsPublic),
+            OwnerId = userId,
+            Visibility = Access.MergedVisibility(merger.DefaultVisibility, userId, sources.Select(s => s.Log)),
             RecordedAt = first.RecordedAt,
             Duration = time[^1],
             SampleInterval = CsvLogReader.MedianStep(time),
             SampleCount = time.Length,
             ChannelCount = columns.Count,
             Source = string.Join(" + ", sources.Select(s => s.Log.Source ?? "CSV").Distinct()),
-            MapName = sources.Select(s => s.Log.MapName).FirstOrDefault(m => m is not null),
+            MapName = mine.Select(l => l.MapName).FirstOrDefault(m => m is not null),
             MetadataJson = JsonSerializer.Serialize(metadata),
             Notes = "Zusammengeführt aus: " + string.Join(", ", sources.Select(s => s.Log.Title)),
             Channels = BuildChannels(columns, values),

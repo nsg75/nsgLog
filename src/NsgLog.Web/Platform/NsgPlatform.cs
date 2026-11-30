@@ -29,6 +29,7 @@ public sealed class NsgPlatform(LogService logs, NsgPaths paths) : IMatPlatformS
             MatSection.Tiles("logs", "drafts"),
             MatSection.Actions("upload"));
         o.Role("admin", o.T("Administrator", "Administrator"));
+        o.Role("user", o.T("Benutzer", "User"));
         o.Consumes("identity.oidc", optional: true, label: o.T("Anmeldung", "Sign-in"));
         o.Launcher("nsglog", "nsgLog", "/icon.svg", "/", badge: "drafts");
         o.QuickAction("nsglog", o.T("Log hochladen", "Upload a log"), "upload", "/Upload");
@@ -36,10 +37,10 @@ public sealed class NsgPlatform(LogService logs, NsgPaths paths) : IMatPlatformS
 
     public async Task<IReadOnlyDictionary<string, MatStateValue>> GetStateAsync(MatPlatformCall call, CancellationToken ct)
     {
-        var drafts = await logs.CountAsync(LogStatus.Draft, ct);
+        var drafts = await logs.CountAllAsync(LogStatus.Draft, ct);
         return new Dictionary<string, MatStateValue>
         {
-            ["logs"] = new(await logs.CountAsync(LogStatus.Released, ct)),
+            ["logs"] = new(await logs.CountAllAsync(LogStatus.Released, ct)),
             ["drafts"] = new(drafts, drafts > 0 ? "info" : null),
         };
     }

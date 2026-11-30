@@ -3,7 +3,8 @@
 @{
     var c = Model.Comparison;
     ViewData["Title"] = c.Title;
-    ViewData["Sub"] = $"{c.Items.Count} Logs" + (c.XAxis is null ? "" : $" · über {c.XAxis}");
+    ViewData["Sub"] = (Model.Shown.Count == 1 ? "1 Log" : $"{Model.Shown.Count} Logs") + (c.XAxis is null ? "" : $" · über {c.XAxis}")
+        + (!Model.Owner && c.Owner is not null ? $" · von {c.Owner.DisplayName}" : "");
     ViewData["Crumbs"] = new List<(string, string?)> { ("Vergleiche", Model.Owner ? "/Compare" : null), (c.Title, null) };
     var link = $"{Request.Scheme}://{Request.Host}/v/{c.PublicId}";
 }
@@ -19,12 +20,25 @@
             <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon" data-copy="@link" aria-label="Link kopieren" data-tip="Link kopieren">@Ui.Icon("link")</button>
         </div>
     }
+    else if (Model.SignedIn)
+    {
+        <div class="mat-page__actions">
+            <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon" data-copy="@link" aria-label="Link kopieren" data-tip="Link kopieren">@Ui.Icon("link")</button>
+        </div>
+    }
 }
 
 @Html.AntiForgeryToken()
 @if (Model.Message is not null)
 {
     <div class="mat-alert mat-alert--success">@Ui.Icon("check-circle")<div class="mat-alert__body">@Model.Message</div></div>
+}
+@if (Model.Hidden > 0)
+{
+    <div class="mat-alert mat-alert--info">@Ui.Icon("eye-off")<div class="mat-alert__body">
+        @(Model.Hidden == 1 ? "1 Log dieses Vergleichs ist für dich nicht sichtbar." : $"{Model.Hidden} Logs dieses Vergleichs sind für dich nicht sichtbar.")
+        @if (Model.Owner) { <text>Sein Besitzer hat es nicht mehr geteilt; beim nächsten Speichern fällt es heraus.</text> }
+    </div></div>
 }
 
 <div class="nsg-compare" data-compare>
@@ -127,8 +141,7 @@
                     <label class="mat-label" for="title">Titel</label>
                     <input class="mat-input" id="title" name="title" value="@c.Title" maxlength="200" required />
                 </div>
-                <label class="mat-check"><input type="checkbox" name="isPublic" value="true" checked="@c.IsPublic" /><span class="mat-check__text">Öffentlich: der Link zeigt den Vergleich ohne Anmeldung – mit allen Logs darin, auch privaten</span></label>
-                <input type="hidden" name="isPublic" value="false" />
+                <partial name="_Visibility" model="c.Visibility" view-data='new ViewDataDictionary(ViewData) { ["Hint"] = "Deine eigenen Logs darin zeigt der Vergleich so, wie er sichtbar ist – auch private. Logs anderer sieht nur, wer sie ohnehin sehen darf." }' />
             </div>
             <div class="mat-card__foot nsg-foot">
                 <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>

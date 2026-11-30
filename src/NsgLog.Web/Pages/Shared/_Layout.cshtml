@@ -5,9 +5,11 @@
 @inject LogService Logs
 @{
     // The shell of MatUi (MatDesign ShellSkeleton): the menu on the left for a signed-in person; a page of a public log without the menu.
-    var signedIn = User.Identity?.IsAuthenticated == true;
+    var viewer = Viewer.Of(User);
+    var signedIn = viewer.IsSignedIn;
+    var admin = signedIn && User.IsInRole(Roles.Admin);
     var path = Context.Request.Path.Value ?? "/";
-    var drafts = signedIn ? await Logs.CountAsync(LogStatus.Draft, Context.RequestAborted) : 0;
+    var drafts = viewer.UserId is { } me ? await Logs.CountAsync(me, LogStatus.Draft, Context.RequestAborted) : 0;
     var name = User.FindFirstValue(ClaimTypes.Name) ?? "";
     var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
     var crumbs = ViewData["Crumbs"] as IReadOnlyList<(string Label, string? Url)> ?? [];
@@ -40,6 +42,7 @@
                     <ul class="mat-nav__list">
                         <li><a class="mat-nav__item mat-nav__item--primary" href="/Upload">@Ui.Icon("upload")<span>Hochladen</span></a></li>
                         <li><a class="@(path == "/" || path.StartsWith("/l/") ? "mat-nav__item is-active" : "mat-nav__item")" href="/" aria-current="@(path == "/" ? "page" : null)">@Ui.Icon("activity")<span>Logs</span></a></li>
+                        <li><a class="@Current("/Others")" href="/Others" aria-current="@Aria("/Others")">@Ui.Icon("users")<span>Von anderen</span></a></li>
                         <li>
                             <a class="@Current("/Drafts")" href="/Drafts" aria-current="@Aria("/Drafts")">@Ui.Icon("file-text")<span>Entwürfe</span>
                                 @if (drafts > 0)
@@ -56,7 +59,7 @@
                     <div class="mat-nav__account">
                         <button type="button" class="mat-user" data-menu-toggle="user-menu" aria-haspopup="menu" aria-expanded="false">
                             <span class="mat-avatar" aria-hidden="true">@initials</span>
-                            <span class="mat-user__text"><span class="mat-user__name">@name</span><span class="mat-user__role">Administrator</span></span>
+                            <span class="mat-user__text"><span class="mat-user__name">@name</span><span class="mat-user__role">@(admin ? "Administrator" : "Benutzer")</span></span>
                             @Ui.Icon("chevron-up", "mat-user__chev")
                         </button>
                         <partial name="_Theme" />
@@ -124,8 +127,15 @@
     {
         <div class="mat-menu" id="user-menu" role="menu" aria-label="@name" hidden>
             <div class="mat-menu__head"><span class="mat-avatar" aria-hidden="true">@initials</span><div><strong>@name</strong><small>@(User.FindFirstValue(ClaimTypes.Email) ?? "Lokales Konto")</small></div></div>
-            @* The Connections area of the Mat apps (what nsgLog uses of other apps): MatOS connects everything itself, so it is only here, for a check. *@
-            <a class="mat-menu__item" role="menuitem" href="/Admin/Connections">@Ui.Icon("link")<span>Verbindungen</span></a>
+            <a class="mat-menu__item" role="menuitem" href="/Profile">@Ui.Icon("user")<span>Profil</span></a>
+            @if (admin)
+            {
+                <div class="mat-menu__sep" role="separator"></div>
+                @* Administration (administrators only): who uses nsgLog, without their content (MatCloud: administrators never see the data of others). *@
+                <a class="mat-menu__item" role="menuitem" href="/Admin/Users">@Ui.Icon("users")<span>Benutzer</span></a>
+                @* The Connections area of the Mat apps (what nsgLog uses of other apps): MatOS connects everything itself, so it is only here, for a check. *@
+                <a class="mat-menu__item" role="menuitem" href="/Admin/Connections">@Ui.Icon("link")<span>Verbindungen</span></a>
+            }
             <div class="mat-menu__sep" role="separator"></div>
             <a class="mat-menu__item" role="menuitem" href="/Account/Logout">@Ui.Icon("logout")<span>Abmelden</span></a>
         </div>

@@ -1,0 +1,36 @@
+@page
+@model OthersModel
+@{
+    ViewData["Title"] = "Von anderen";
+    ViewData["Sub"] = "Freigegebene Logs, die andere Benutzer mit allen teilen. Setze Häkchen, um sie miteinander oder mit deinen zu vergleichen.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Von anderen", null) };
+    ViewData["Others"] = true;
+}
+
+<form method="get" class="mat-toolbar" role="search" aria-label="Logs anderer durchsuchen">
+    <div class="mat-input-icon mat-toolbar__search">
+        @Ui.Icon("search")
+        <input class="mat-input" type="search" name="q" value="@Model.Q" placeholder="Titel oder Notiz" aria-label="Logs anderer durchsuchen" autocomplete="off" enterkeyhint="search" />
+    </div>
+</form>
+
+@if (Model.Logs.Count == 0)
+{
+    <div class="mat-empty mat-empty--framed">
+        <span class="mat-empty__icon">@Ui.Icon("users")</span>
+        <div class="mat-empty__title">@(string.IsNullOrWhiteSpace(Model.Q) ? "Noch nichts geteilt" : "Nichts gefunden")</div>
+        <p>@(string.IsNullOrWhiteSpace(Model.Q) ? "Hier erscheinen die Logs anderer Benutzer, sobald sie eins mit der Sichtbarkeit „Benutzer“ oder „Öffentlich“ freigeben." : "Kein Log passt zu deiner Suche.")</p>
+    </div>
+}
+else
+{
+    @* MatUi's selection (TABLE-05): the chosen logs start a comparison of mine. Changing or deleting is their owners' alone. *@
+    <form method="post" asp-page="/Compare/Index" asp-page-handler="New" id="bulk-form"></form>
+    <div class="mat-stack" data-selectable>
+        <div class="mat-bulk" data-bulk-bar hidden role="status">
+            <span class="mat-bulk__count"><strong data-bulk-count>0</strong> ausgewählt</span>
+            <button type="submit" form="bulk-form" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("layers")<span>Vergleichen</span></button>
+        </div>
+        <partial name="_LogTable" model="Model.Logs" view-data="ViewData" />
+    </div>
+}

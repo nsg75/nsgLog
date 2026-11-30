@@ -32,4 +32,16 @@ public static class Ui
         < 1024 * 1024 => (bytes / 1024.0).ToString("0.#", De) + " KB",
         _ => (bytes / 1024.0 / 1024.0).ToString("0.#", De) + " MB",
     };
+
+    /// <summary>The visibility as a small pill with its icon (lists and heads).</summary>
+    public static HtmlString Visibility(Data.Visibility value)
+    {
+        var (icon, css) = value switch
+        {
+            Data.Visibility.Public => ("globe", "mat-pill--info"),
+            Data.Visibility.Users => ("users", "mat-pill--accent"),
+            _ => ("lock", "mat-pill--plain"),
+        };
+        return new HtmlString($"<span class=\"mat-pill {css}\">{Icon(icon)}{HtmlEncoder.Default.Encode(Services.Access.Label(value))}</span>");
+    }
 }

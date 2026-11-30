@@ -5,20 +5,23 @@
     ViewData["Title"] = log.Title;
     var parts = new List<string> { Ui.Date(log.RecordedAt ?? log.CreatedUtc.ToLocalTime()), Ui.Duration(log.Duration), $"{log.ChannelCount} Kanäle" };
     if (log.Source is not null) parts.Add(log.Source);
+    if (!Model.Owner && log.Owner is not null) parts.Add("von " + log.Owner.DisplayName);
     ViewData["Sub"] = string.Join(" · ", parts);
     ViewData["Crumbs"] = log.Status == LogStatus.Draft
-        ? new List<(string, string?)> { ("Entwürfe", Model.Owner ? "/Drafts" : null), (log.Title, null) }
-        : new List<(string, string?)> { ("Logs", Model.Owner ? "/" : null), (log.Title, null) };
+        ? new List<(string, string?)> { ("Entwürfe", "/Drafts"), (log.Title, null) }
+        : Model.Owner ? new List<(string, string?)> { ("Logs", "/"), (log.Title, null) }
+        : Model.SignedIn ? new List<(string, string?)> { ("Von anderen", "/Others"), (log.Title, null) }
+        : new List<(string, string?)> { ("Logs", null), (log.Title, null) };
     var link = $"{Request.Scheme}://{Request.Host}/l/{log.PublicId}";
 }
 @section Head {
     <link rel="stylesheet" href="~/lib/uplot/uPlot.min.css" asp-append-version="true" />
 }
 @section HeadActions {
-    @if (Model.Owner)
+    @if (Model.SignedIn)
     {
         <div class="mat-page__actions">
-            @if (log.Status == LogStatus.Draft)
+            @if (Model.Owner && log.Status == LogStatus.Draft)
             {
                 <form method="post" asp-page-handler="Release" asp-route-publicId="@log.PublicId" class="nsg-inline">
                     <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("check")<span>Freigeben</span></button>
@@ -29,7 +32,10 @@
                 <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("layers")<span>Vergleichen</span></button>
             </form>
             <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon" data-copy="@link" aria-label="Link kopieren" data-tip="Link kopieren">@Ui.Icon("link")</button>
-            <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/data/logs/@log.PublicId/file" aria-label="Datei herunterladen" data-tip="Datei herunterladen">@Ui.Icon("download")</a>
+            @if (Model.Owner)
+            {
+                <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/data/logs/@log.PublicId/file" aria-label="Datei herunterladen" data-tip="Datei herunterladen">@Ui.Icon("download")</a>
+            }
         </div>
     }
 }
@@ -40,7 +46,7 @@
 }
 @if (log.Status == LogStatus.Draft)
 {
-    <div class="mat-alert mat-alert--info">@Ui.Icon("file-text")<div class="mat-alert__body"><strong>Entwurf.</strong> Das Log steht noch nicht in der Liste und sein Link ist nur angemeldet erreichbar. Schneide es bei Bedarf zu und gib es dann frei.</div></div>
+    <div class="mat-alert mat-alert--info">@Ui.Icon("file-text")<div class="mat-alert__body"><strong>Entwurf.</strong> Das Log steht noch nicht in der Liste und nur du siehst es; seine Sichtbarkeit gilt ab der Freigabe. Schneide es bei Bedarf zu und gib es dann frei.</div></div>
 }
 @if (log.SourceLogId is not null)
 {
@@ -132,8 +138,7 @@
                     <label class="mat-label" for="notes">Notiz</label>
                     <textarea class="mat-textarea" id="notes" name="notes" rows="3" maxlength="4000" placeholder="z. B. Sprit, Außentemperatur, Strecke">@log.Notes</textarea>
                 </div>
-                <label class="mat-check"><input type="checkbox" name="isPublic" value="true" checked="@log.IsPublic" /><span class="mat-check__text">Öffentlich: der Link funktioniert ohne Anmeldung (die Fahrgestellnummer bleibt verborgen)</span></label>
-                <input type="hidden" name="isPublic" value="false" />
+                <partial name="_Visibility" model="log.Visibility" view-data='new ViewDataDictionary(ViewData) { ["Hint"] = "Ortsdaten (GPS), Map und Fahrgestellnummer siehst immer nur du." }' />
             </div>
             <div class="mat-card__foot nsg-foot">
                 <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>

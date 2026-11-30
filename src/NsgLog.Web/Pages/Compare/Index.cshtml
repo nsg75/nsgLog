@@ -38,6 +38,7 @@ else
                         <th scope="col" class="mat-table__select"><input type="checkbox" data-select-all aria-label="Alle Vergleiche auswählen" /></th>
                         <th scope="col">Titel</th>
                         <th scope="col" class="mat-hide-sm">Logs</th>
+                        <th scope="col">Sichtbarkeit</th>
                         <th scope="col">Geändert</th>
                     </tr>
                 </thead>
@@ -48,9 +49,9 @@ else
                             <td data-label="Auswählen" class="mat-table__select"><input type="checkbox" name="comparisons" value="@c.PublicId" form="bulk-form" data-select-row aria-label="„@c.Title“ auswählen" /></td>
                             <td data-label="Titel" class="mat-table__primary">
                                 <a href="/v/@c.PublicId">@c.Title</a>
-                                @if (!c.IsPublic) { <span class="mat-pill mat-pill--plain">privat</span> }
                             </td>
                             <td data-label="Logs" class="mat-hide-sm">@string.Join(", ", c.Items.OrderBy(i => i.Order).Select(i => i.Log?.Title))</td>
+                            <td data-label="Sichtbarkeit">@Ui.Visibility(c.Visibility)</td>
                             <td data-label="Geändert" class="mat-text-nowrap">@Ui.Date(c.UpdatedUtc.ToLocalTime())</td>
                         </tr>
                     }

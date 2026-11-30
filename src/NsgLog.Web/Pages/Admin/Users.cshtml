@@ -1,0 +1,41 @@
+@page
+@model NsgLog.Web.Pages.Admin.UsersModel
+@{
+    ViewData["Title"] = "Benutzer";
+    ViewData["Sub"] = "Wer nsgLog nutzt. Die Logs und Vergleiche selbst sehen nur ihre Besitzer – auch Administratoren nicht. Wer Zugriff bekommt, regelst du in MatOS.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Benutzer", null) };
+}
+
+<div class="mat-table-wrap">
+    <table class="mat-table">
+        <caption class="mat-sr-only">Benutzer</caption>
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Rolle</th>
+                <th scope="col" class="mat-hide-sm">Anmeldung</th>
+                <th scope="col" class="mat-num">Logs</th>
+                <th scope="col" class="mat-num mat-hide-sm">Entwürfe</th>
+                <th scope="col" class="mat-num mat-hide-sm">Vergleiche</th>
+                <th scope="col">Zuletzt angemeldet</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model.Users)
+            {
+                <tr>
+                    <td data-label="Name" class="mat-table__primary">@u.User.DisplayName <span class="mat-muted">@u.User.UserName</span></td>
+                    <td data-label="Rolle">
+                        @if (u.User.Role == Roles.Admin) { <span class="mat-pill mat-pill--accent">Administrator</span> }
+                        else { <span class="mat-pill mat-pill--plain">Benutzer</span> }
+                    </td>
+                    <td data-label="Anmeldung" class="mat-hide-sm">@(u.User.ExternalSubject is null ? "Lokal" : "MatIdentity")</td>
+                    <td data-label="Logs" class="mat-num">@u.Logs</td>
+                    <td data-label="Entwürfe" class="mat-num mat-hide-sm">@u.Drafts</td>
+                    <td data-label="Vergleiche" class="mat-num mat-hide-sm">@u.Comparisons</td>
+                    <td data-label="Zuletzt angemeldet" class="mat-text-nowrap">@(u.LastSeenUtc is { } seen ? Ui.Date(seen.ToLocalTime()) : "–")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

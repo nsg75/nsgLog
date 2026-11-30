@@ -29,7 +29,7 @@ builder.Services.AddScoped<ComparisonService>();
 var platform = builder.AddMatPlatform<NsgPlatform>(NsgPlatform.Describe, options =>
 {
     options.DataDirectory = paths.DataRoot;
-    options.ConnectionsAccess = http => Task.FromResult(http.User.Identity?.IsAuthenticated == true);
+    options.ConnectionsAccess = http => Task.FromResult(http.User.IsInRole(Roles.Admin));
     options.UiLanguage = _ => "de";
 });
 
@@ -70,10 +70,12 @@ builder.Services.AddAuthentication(NsgAuth.Scheme)
     // The sign-in through MatIdentity, only when MATIDENTITY_AUTHORITY is set.
     .AddMatIdentitySignIn<NsgIdentityUsers>(platform, o => o.CookieScheme = NsgAuth.Scheme);
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(o => o.AddPolicy(Roles.Admin, p => p.RequireRole(Roles.Admin)));
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");
+    // Administration: who uses nsgLog and its connections, never the content of others.
+    options.Conventions.AuthorizeFolder("/Admin", Roles.Admin);
     options.Conventions.AllowAnonymousToPage("/Account/Login");
     options.Conventions.AllowAnonymousToPage("/Account/Logout");
     options.Conventions.AllowAnonymousToPage("/AccessDenied");
@@ -110,11 +112,13 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.EnsureCreatedAsync();
-    // Tables a later version added (an existing database keeps its data).
-    foreach (var table in await SchemaUpgrader.UpgradeAsync(db)) app.Logger.LogInformation("Created the table {Table}", table);
+    // Tables and columns a later version added (an existing database keeps its data).
+    var added = await SchemaUpgrader.UpgradeAsync(db);
+    foreach (var name in added) app.Logger.LogInformation("Added {Name} to the database", name);
     await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
     await scope.ServiceProvider.GetRequiredService<AccountService>()
         .SeedAsync(app.Configuration["NSGLOG_ADMIN_PASSWORD"], app.Environment.IsDevelopment(), CancellationToken.None);
+    await DataFixups.OwnersAndVisibilityAsync(db, added, app.Logger);
     app.Logger.LogInformation("nsgLog {Version}, data in {DataRoot}, MatIdentity {Identity}", NsgPlatform.Version, paths.DataRoot,
         platform.IdentityEnabled ? "on" : "off");
 }

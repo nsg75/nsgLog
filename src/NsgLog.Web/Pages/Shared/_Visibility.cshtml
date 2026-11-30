@@ -1,0 +1,25 @@
+@model Visibility
+@{
+    // The three steps of sharing (MatCan) as MatUi's choices: a radio per step with what it means. ViewData["Hint"] adds a line below.
+    var hint = ViewData["Hint"] as string;
+    var name = ViewData["Name"] as string ?? "visibility";
+    var choices = new (Visibility Value, string Icon, string Text)[]
+    {
+        (Visibility.Private, "lock", "Nur du."),
+        (Visibility.Users, "users", "Alle, die sich bei nsgLog anmelden."),
+        (Visibility.Public, "globe", "Jeder mit dem Link, auch ohne Anmeldung."),
+    };
+}
+<fieldset class="mat-field mat-fieldset">
+    <legend class="mat-legend">Sichtbarkeit</legend>
+    <div class="mat-choices nsg-visibility">
+        @foreach (var (value, icon, text) in choices)
+        {
+            <label class="mat-choice">
+                <input type="radio" name="@name" value="@value" checked="@(Model == value)" />
+                <span class="mat-choice__text"><strong>@Ui.Icon(icon) @Services.Access.Label(value)</strong><small>@text</small></span>
+            </label>
+        }
+    </div>
+    @if (hint is not null) { <p class="mat-hint mat-m-0">@hint</p> }
+</fieldset>

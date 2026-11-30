@@ -2,7 +2,9 @@
 @{
     // A list of logs as MatUi selects rows (TABLE-05): a check per row and one for all in the header; the page around it is the
     // data-selectable element with the bulk bar, and the checks belong to its form "bulk-form". Every cell has data-label (TABLE-02).
+    // My lists show the visibility of each log, the list of the others' logs their owner instead.
     var drafts = ViewData["Drafts"] is true;
+    var others = ViewData["Others"] is true;
 }
 <div class="mat-table-wrap">
     <table class="mat-table">
@@ -11,10 +13,12 @@
             <tr>
                 <th scope="col" class="mat-table__select"><input type="checkbox" data-select-all aria-label="@(drafts ? "Alle Entwürfe auswählen" : "Alle Logs auswählen")" /></th>
                 <th scope="col">Titel</th>
+                @if (others) { <th scope="col">Besitzer</th> }
                 <th scope="col">Aufgezeichnet</th>
                 <th scope="col" class="mat-num">Dauer</th>
                 <th scope="col" class="mat-num mat-hide-sm">Kanäle</th>
                 <th scope="col" class="mat-hide-sm">Logger</th>
+                @if (!others) { <th scope="col">Sichtbarkeit</th> }
             </tr>
         </thead>
         <tbody>
@@ -25,12 +29,13 @@
                     <td data-label="Titel" class="mat-table__primary">
                         <a href="/l/@log.PublicId">@log.Title</a>
                         @if (log.SourceLogId is not null) { <span class="mat-pill mat-pill--plain">Ausschnitt</span> }
-                        @if (!log.IsPublic) { <span class="mat-pill mat-pill--plain" title="Der Link funktioniert nur angemeldet">privat</span> }
                     </td>
+                    @if (others) { <td data-label="Besitzer">@log.Owner?.DisplayName</td> }
                     <td data-label="Aufgezeichnet" class="mat-text-nowrap">@Ui.Date(log.RecordedAt ?? log.CreatedUtc.ToLocalTime())</td>
                     <td data-label="Dauer" class="mat-num mat-text-nowrap">@Ui.Duration(log.Duration)</td>
                     <td data-label="Kanäle" class="mat-num mat-hide-sm">@log.ChannelCount</td>
                     <td data-label="Logger" class="mat-hide-sm">@(log.Source ?? "CSV")</td>
+                    @if (!others) { <td data-label="Sichtbarkeit">@Ui.Visibility(log.Visibility)</td> }
                 </tr>
             }
         </tbody>

@@ -1,0 +1,38 @@
+@page
+@model ProfileModel
+@{
+    var user = Model.User;
+    ViewData["Title"] = "Profil";
+    ViewData["Sub"] = "Wer du in nsgLog bist und wie deine neuen Logs sichtbar sind.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Profil", null) };
+}
+
+@if (Model.Message is not null)
+{
+    <div class="mat-alert mat-alert--success">@Ui.Icon("check-circle")<div class="mat-alert__body">@Model.Message</div></div>
+}
+
+<div class="nsg-info">
+    <section class="mat-card" aria-labelledby="who-title">
+        <div class="mat-card__head">@Ui.Icon("user")<h2 class="mat-card__title" id="who-title">Konto</h2></div>
+        <div class="mat-card__body">
+            <dl class="mat-kv">
+                <dt>Name</dt><dd>@user.DisplayName</dd>
+                <dt>Benutzername</dt><dd>@user.UserName</dd>
+                @if (user.Email is not null) { <dt>E-Mail</dt><dd class="mat-text-break">@user.Email</dd> }
+                <dt>Rolle</dt><dd>@(user.Role == Roles.Admin ? "Administrator" : "Benutzer")</dd>
+                <dt>Anmeldung</dt><dd>@(user.ExternalSubject is null ? "Lokales Konto" : "Über MatIdentity")</dd>
+            </dl>
+        </div>
+    </section>
+
+    <form method="post" class="mat-card" aria-labelledby="default-title">
+        <div class="mat-card__head">@Ui.Icon("lock")<h2 class="mat-card__title" id="default-title">Neue Logs</h2></div>
+        <div class="mat-card__body mat-stack">
+            <partial name="_Visibility" model="user.DefaultVisibility" view-data='new ViewDataDictionary(ViewData) { ["Hint"] = "Gilt für Logs, die du ab jetzt hochlädst oder zusammenführst; beim Hochladen kannst du sie trotzdem ändern. Ortsdaten (GPS) und Fahrgestellnummer siehst immer nur du." }' />
+        </div>
+        <div class="mat-card__foot">
+            <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
+        </div>
+    </form>
+</div>
