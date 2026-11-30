@@ -73,6 +73,13 @@ public sealed class ComparisonService(AppDbContext db)
     public async Task<bool> DeleteAsync(string publicId, CancellationToken ct)
         => await db.Comparisons.Where(c => c.PublicId == publicId).ExecuteDeleteAsync(ct) > 0;
 
+    /// <summary>Deletes the comparisons with these public ids (the choice of the list); the logs stay. Answers how many there were.</summary>
+    public async Task<int> DeleteManyAsync(IEnumerable<string> publicIds, CancellationToken ct)
+    {
+        var wanted = publicIds.Distinct().ToList();
+        return await db.Comparisons.Where(c => wanted.Contains(c.PublicId)).ExecuteDeleteAsync(ct);
+    }
+
     /// <summary>The released logs one may add to a comparison, newest first.</summary>
     public Task<List<LogEntry>> CandidatesAsync(CancellationToken ct)
         => db.Logs.AsNoTracking().Where(l => l.Status == LogStatus.Released)
