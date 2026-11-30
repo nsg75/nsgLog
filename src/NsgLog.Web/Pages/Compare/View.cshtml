@@ -3,7 +3,6 @@
 @{
     var c = Model.Comparison;
     ViewData["Title"] = c.Title;
-    ViewData["HomeUrl"] = $"/v/{c.PublicId}";
     ViewData["Sub"] = $"{c.Items.Count} Logs" + (c.XAxis is null ? "" : $" · über {c.XAxis}");
     ViewData["Crumbs"] = new List<(string, string?)> { ("Vergleiche", Model.Owner ? "/Compare" : null), (c.Title, null) };
     var link = $"{Request.Scheme}://{Request.Host}/v/{c.PublicId}";

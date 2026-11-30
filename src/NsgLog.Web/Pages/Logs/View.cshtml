@@ -3,7 +3,6 @@
 @{
     var log = Model.Log;
     ViewData["Title"] = log.Title;
-    ViewData["PublicId"] = log.PublicId;
     var parts = new List<string> { Ui.Date(log.RecordedAt ?? log.CreatedUtc.ToLocalTime()), Ui.Duration(log.Duration), $"{log.ChannelCount} Kanäle" };
     if (log.Source is not null) parts.Add(log.Source);
     ViewData["Sub"] = string.Join(" · ", parts);

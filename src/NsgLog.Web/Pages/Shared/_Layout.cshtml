@@ -74,17 +74,26 @@
                 }
                 else
                 {
-                    <a class="nsg-public-brand" href="@(ViewData["HomeUrl"] as string ?? $"/l/{ViewData["PublicId"]}")">
+                    @* A visitor (a public log or comparison): the name of the app without a link, since every other page needs a sign-in. *@
+                    <span class="nsg-public-brand">
                         <span class="mat-logo" data-app="nsglog" role="img" aria-label="nsgLog">@Ui.Icon("activity")</span><span>nsgLog</span>
-                    </a>
+                    </span>
                 }
                 <nav class="mat-crumbs" aria-label="Brotkrumen">
                     <ol>
-                        <li><a href="/">nsgLog</a></li>
-                        @foreach (var (label, url) in crumbs)
+                        @if (signedIn)
                         {
-                            if (url is null) { <li aria-current="page">@label</li> }
-                            else { <li><a href="@url">@label</a></li> }
+                            <li><a href="/">nsgLog</a></li>
+                            @foreach (var (label, url) in crumbs)
+                            {
+                                if (url is null) { <li aria-current="page">@label</li> }
+                                else { <li><a href="@url">@label</a></li> }
+                            }
+                        }
+                        else
+                        {
+                            @* A visitor sees where the page is, without links that would only lead to the sign-in. *@
+                            <li aria-current="page">@(crumbs.Count > 0 ? crumbs[^1].Label : ViewData["Title"])</li>
                         }
                     </ol>
                 </nav>
@@ -93,6 +102,7 @@
                     @if (!signedIn)
                     {
                         <partial name="_Theme" />
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/Account/Login?returnUrl=@Uri.EscapeDataString(Context.Request.Path + Context.Request.QueryString)" aria-label="Anmelden" data-tip="Anmelden">@Ui.Icon("login")</a>
                     }
                 </div>
             </header>
