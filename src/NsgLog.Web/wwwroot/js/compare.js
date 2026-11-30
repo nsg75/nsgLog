@@ -205,7 +205,10 @@
     return { data, tables };
   }
 
+  // Draws everything from the state: the list of logs and of channels at once (so a click shows at once), then the chart once the
+  // values are there.
   async function draw(keepRange = true) {
+    renderLogs();
     renderList();
     if (!names.length || !items.length) {
       if (plot) { plot.destroy(); plot = null; }
@@ -413,7 +416,7 @@
       a.className = 'nsg-cmp-log__title';
       if (!meta.owner) a.removeAttribute('href');
       top.append(pick, sw, a);
-      if (meta.owner) top.append(button('x', 'Aus dem Vergleich nehmen', () => { items.splice(n, 1); active = Math.min(active, items.length - 1); fillAdd(); markDirty(); draw(); }));
+      if (meta.owner) top.append(button('x', `„${it.title}“ aus dem Vergleich nehmen`, () => removeItem(it)));
       const row = document.createElement('div');
       row.className = 'nsg-cmp-log__row';
       const start = document.createElement('label');
@@ -443,14 +446,40 @@
     }
     $('[data-add]').disabled = items.length >= MAX_LOGS;
   }
-  $('[data-add]')?.addEventListener('click', async () => {
+  const addButton = $('[data-add]');
+  addButton?.addEventListener('click', async () => {
     const id = addSelect.value;
-    if (!id || items.length >= MAX_LOGS) return;
-    const res = await fetch(`/v/${encodeURIComponent(meta.publicId)}?handler=Log&log=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
-    if (!res.ok) return;
-    items.push(prepare(await res.json()));
-    active = items.length - 1;
-    fillAdd(); fillChannels(); markDirty(); draw(false);
+    if (!id || items.length >= MAX_LOGS || items.some((it) => it.publicId === id)) return;
+    addButton.disabled = true; // a second click while the log loads adds nothing twice
+    try {
+      const res = await fetch(`/v/${encodeURIComponent(meta.publicId)}?handler=Log&log=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+      if (!res.ok) return;
+      items.push(prepare(await res.json()));
+      active = items.length - 1;
+      markDirty();
+    } finally {
+      fillAdd(); fillChannels(); draw(false);
+    }
+  });
+
+  // The log is removed by what it is, not by its place in the list: a click on a list that is drawn anew never hits another log.
+  function removeItem(it) {
+    const n = items.indexOf(it);
+    if (n < 0) return;
+    items.splice(n, 1);
+    if (n < active || active >= items.length) active = Math.max(0, active - 1);
+    markDirty();
+    fillAdd(); fillChannels(); draw();
+  }
+
+  // ---- reset: every log from its beginning, no offset, the whole range --------------------------------------------------------------
+  $('[data-reset]').addEventListener('click', () => {
+    for (const it of items) { it.start = 0; it.offset = 0; }
+    range = null;
+    frozen = null;
+    $('[data-align-result]').textContent = 'Setzt den Start jedes Logs auf den ersten Moment, in dem die Bedingung eintritt, und den Versatz auf 0.';
+    markDirty();
+    if (moving) setMoving(false); else draw(false);
   });
 
   // ---- channels ------------------------------------------------------------------------------------------------------------------------
@@ -577,7 +606,6 @@
         : `Ausgerichtet: bei 0 s erfüllt „${name}“ in jedem Log die Bedingung; davor 0,5 s Vorlauf.`;
     range = null;
     markDirty();
-    renderLogs();
     draw(false);
   }
   $('[data-align]').addEventListener('click', align);
@@ -603,6 +631,5 @@
 
   fillAdd();
   fillChannels();
-  renderLogs();
   draw(false);
 })();

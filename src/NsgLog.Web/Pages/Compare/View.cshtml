@@ -31,7 +31,10 @@
 <div class="nsg-compare" data-compare>
     <div class="nsg-compare__side">
         <section class="mat-card" aria-labelledby="logs-title">
-            <div class="mat-card__head">@Ui.Icon("activity")<h2 class="mat-card__title" id="logs-title">Logs</h2></div>
+            <div class="mat-card__head">
+                @Ui.Icon("activity")<h2 class="mat-card__title" id="logs-title">Logs</h2>
+                <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm nsg-card-action" data-reset data-tip="Start und Versatz aller Logs auf 0, ganze Ansicht">@Ui.Icon("restore")<span>Zurücksetzen</span></button>
+            </div>
             <div class="mat-card__body mat-stack">
                 <ol class="nsg-cmp-logs" data-logs></ol>
                 <p class="mat-muted mat-m-0 nsg-hint">Start: ab hier wird verglichen (Sekunden des Logs). Versatz: verschiebt das Log auf der Zeitachse.</p>

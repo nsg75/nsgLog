@@ -76,3 +76,4 @@
 .nsg-dash { display: inline-block; width: 18px; border-top: 2px solid var(--mat-text-muted); vertical-align: middle; margin-right: .35rem; }
 .nsg-delta { font-size: .8em; }
 .nsg-save-state { align-self: center; font-size: .9em; }
+.nsg-card-action { margin-left: auto; }
