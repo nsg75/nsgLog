@@ -1,51 +1,36 @@
 @model List<LogEntry>
 @{
+    // A list of logs as MatUi selects rows (TABLE-05): a check per row and one for all in the header; the page around it is the
+    // data-selectable element with the bulk bar, and the checks belong to its form "bulk-form". Every cell has data-label (TABLE-02).
     var drafts = ViewData["Drafts"] is true;
-    // The list of logs: a box per row to compare several (the boxes belong to the form "compare-form" of the page).
-    var select = !drafts;
 }
 <div class="mat-table-wrap">
     <table class="mat-table">
         <caption class="mat-sr-only">@(drafts ? "Entwürfe" : "Logs")</caption>
         <thead>
             <tr>
-                @if (select) { <th scope="col" class="mat-table__select"><span class="mat-sr-only">Zum Vergleich auswählen</span></th> }
+                <th scope="col" class="mat-table__select"><input type="checkbox" data-select-all aria-label="@(drafts ? "Alle Entwürfe auswählen" : "Alle Logs auswählen")" /></th>
                 <th scope="col">Titel</th>
                 <th scope="col">Aufgezeichnet</th>
                 <th scope="col" class="mat-num">Dauer</th>
                 <th scope="col" class="mat-num mat-hide-sm">Kanäle</th>
                 <th scope="col" class="mat-hide-sm">Logger</th>
-                @if (drafts) { <th scope="col"><span class="mat-sr-only">Aktionen</span></th> }
             </tr>
         </thead>
         <tbody>
             @foreach (var log in Model)
             {
                 <tr>
-                    @if (select)
-                    {
-                        <td class="mat-table__select"><label class="mat-check"><input type="checkbox" name="logs" value="@log.PublicId" form="compare-form" data-compare-pick aria-label="„@log.Title“ zum Vergleich auswählen" /></label></td>
-                    }
-                    <td class="mat-table__primary">
+                    <td data-label="Auswählen" class="mat-table__select"><input type="checkbox" name="logs" value="@log.PublicId" form="bulk-form" data-select-row aria-label="„@log.Title“ auswählen" /></td>
+                    <td data-label="Titel" class="mat-table__primary">
                         <a href="/l/@log.PublicId">@log.Title</a>
                         @if (log.SourceLogId is not null) { <span class="mat-pill mat-pill--plain">Ausschnitt</span> }
                         @if (!log.IsPublic) { <span class="mat-pill mat-pill--plain" title="Der Link funktioniert nur angemeldet">privat</span> }
                     </td>
-                    <td class="mat-text-nowrap">@Ui.Date(log.RecordedAt ?? log.CreatedUtc.ToLocalTime())</td>
-                    <td class="mat-num mat-text-nowrap">@Ui.Duration(log.Duration)</td>
-                    <td class="mat-num mat-hide-sm">@log.ChannelCount</td>
-                    <td class="mat-hide-sm">@(log.Source ?? "CSV")</td>
-                    @if (drafts)
-                    {
-                        <td class="mat-table__cell-actions">
-                            <form method="post" asp-page-handler="Release" asp-route-id="@log.Id" class="nsg-inline">
-                                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("check")<span>Freigeben</span></button>
-                            </form>
-                            <form method="post" asp-page-handler="Delete" asp-route-id="@log.Id" class="nsg-inline" data-confirm="Entwurf „@log.Title“ löschen?">
-                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Entwurf löschen" data-tip="Löschen">@Ui.Icon("trash")</button>
-                            </form>
-                        </td>
-                    }
+                    <td data-label="Aufgezeichnet" class="mat-text-nowrap">@Ui.Date(log.RecordedAt ?? log.CreatedUtc.ToLocalTime())</td>
+                    <td data-label="Dauer" class="mat-num mat-text-nowrap">@Ui.Duration(log.Duration)</td>
+                    <td data-label="Kanäle" class="mat-num mat-hide-sm">@log.ChannelCount</td>
+                    <td data-label="Logger" class="mat-hide-sm">@(log.Source ?? "CSV")</td>
                 </tr>
             }
         </tbody>

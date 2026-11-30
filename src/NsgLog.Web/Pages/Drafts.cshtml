@@ -30,6 +30,15 @@
 }
 else
 {
-    <partial name="_LogTable" model="Model.Drafts" view-data="ViewData" />
+    @* MatUi's selection (TABLE-05): release or delete the chosen drafts from the bulk bar. *@
+    <form method="post" asp-page-handler="Release" id="bulk-form"></form>
+    <div class="mat-stack" data-selectable>
+        <div class="mat-bulk" data-bulk-bar hidden role="status">
+            <span class="mat-bulk__count"><strong data-bulk-count>0</strong> ausgewählt</span>
+            <button type="submit" form="bulk-form" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("check")<span>Freigeben</span></button>
+            <button type="submit" form="bulk-form" formaction="/Drafts?handler=Delete" class="mat-btn mat-btn--danger mat-btn--sm"
+                    data-confirm="Die ausgewählten Entwürfe löschen? Ihre Dateien und Messwerte sind danach weg." data-confirm-ok="Löschen">@Ui.Icon("trash")<span>Löschen</span></button>
+        </div>
+        <partial name="_LogTable" model="Model.Drafts" view-data="ViewData" />
+    </div>
 }
-

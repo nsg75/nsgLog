@@ -52,8 +52,6 @@
 }
 
 /* A comparison: logs, alignment and channels left, chart and values right. */
-.nsg-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.nsg-toolbar .mat-toolbar__search { flex: 1; min-width: 200px; }
 .nsg-compare { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); margin-bottom: 1rem; }
 @media (min-width: 1000px) { .nsg-compare { grid-template-columns: 330px minmax(0, 1fr); } }
 @media (max-width: 999px) { .nsg-compare__main { order: -1; } }

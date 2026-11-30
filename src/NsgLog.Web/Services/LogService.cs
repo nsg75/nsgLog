@@ -120,6 +120,23 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
         => await db.Logs.Where(l => l.Id == id && l.Status == LogStatus.Draft)
             .ExecuteUpdateAsync(s => s.SetProperty(l => l.Status, LogStatus.Released), ct) > 0;
 
+    /// <summary>Deletes the logs with these public ids (the choice of a list); answers how many there were.</summary>
+    public async Task<int> DeleteManyAsync(IEnumerable<string> publicIds, CancellationToken ct)
+    {
+        var wanted = publicIds.Distinct().ToList();
+        var ids = await db.Logs.Where(l => wanted.Contains(l.PublicId)).Select(l => l.Id).ToListAsync(ct);
+        foreach (var id in ids) await DeleteAsync(id, ct);
+        return ids.Count;
+    }
+
+    /// <summary>Releases the drafts with these public ids; answers how many were drafts.</summary>
+    public async Task<int> ReleaseManyAsync(IEnumerable<string> publicIds, CancellationToken ct)
+    {
+        var wanted = publicIds.Distinct().ToList();
+        return await db.Logs.Where(l => wanted.Contains(l.PublicId) && l.Status == LogStatus.Draft)
+            .ExecuteUpdateAsync(s => s.SetProperty(l => l.Status, LogStatus.Released), ct);
+    }
+
     public async Task<bool> DeleteAsync(int id, CancellationToken ct)
     {
         var log = await db.Logs.FirstOrDefaultAsync(l => l.Id == id, ct);

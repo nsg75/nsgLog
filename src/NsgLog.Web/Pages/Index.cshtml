@@ -9,21 +9,21 @@
     <div class="mat-page__actions"><a class="mat-btn mat-btn--primary" href="/Upload">@Ui.Icon("upload")<span>Hochladen</span></a></div>
 }
 
+@if (Model.Message is not null)
+{
+    <div class="mat-alert mat-alert--success">@Ui.Icon("check-circle")<div class="mat-alert__body">@Model.Message</div></div>
+}
 @if (Model.Drafts > 0)
 {
     <div class="mat-alert mat-alert--info">@Ui.Icon("file-text")<div class="mat-alert__body"><strong>@Model.Drafts @(Model.Drafts == 1 ? "Log wartet" : "Logs warten") auf Freigabe.</strong> <a href="/Drafts">Zu den Entwürfen</a></div></div>
 }
 
-<div class="mat-toolbar nsg-toolbar" role="toolbar" aria-label="Logs">
-    <form method="get" class="mat-input-icon mat-toolbar__search">
+<form method="get" class="mat-toolbar" role="search" aria-label="Logs durchsuchen">
+    <div class="mat-input-icon mat-toolbar__search">
         @Ui.Icon("search")
         <input class="mat-input" type="search" name="q" value="@Model.Q" placeholder="Titel, Datei, Map oder Notiz" aria-label="Logs durchsuchen" autocomplete="off" enterkeyhint="search" />
-    </form>
-    @* The boxes in the table belong to this form: the chosen logs become a new comparison. *@
-    <form method="post" asp-page="/Compare/Index" asp-page-handler="New" id="compare-form" class="nsg-inline">
-        <button type="submit" class="mat-btn mat-btn--secondary" data-compare-submit disabled>@Ui.Icon("layers")<span>Vergleichen</span></button>
-    </form>
-</div>
+    </div>
+</form>
 
 @if (Model.Logs.Count == 0)
 {
@@ -36,22 +36,15 @@
 }
 else
 {
-    <partial name="_LogTable" model="Model.Logs" />
-}
-
-@section Scripts {
-    <script>
-        // "Vergleichen" is available as soon as one log is chosen (more can be added in the comparison).
-        (() => {
-            const button = document.querySelector('[data-compare-submit]');
-            const boxes = [...document.querySelectorAll('[data-compare-pick]')];
-            const update = () => {
-                const n = boxes.filter((b) => b.checked).length;
-                button.disabled = n === 0;
-                button.querySelector('span').textContent = n > 1 ? `${n} vergleichen` : 'Vergleichen';
-            };
-            boxes.forEach((b) => b.addEventListener('change', update));
-            update();
-        })();
-    </script>
+    @* MatUi's selection (TABLE-05): the bulk bar shows with the count while a log is chosen; its buttons send the chosen logs. *@
+    <form method="post" asp-page-handler="Delete" id="bulk-form"></form>
+    <div class="mat-stack" data-selectable>
+        <div class="mat-bulk" data-bulk-bar hidden role="status">
+            <span class="mat-bulk__count"><strong data-bulk-count>0</strong> ausgewählt</span>
+            <button type="submit" form="bulk-form" formaction="/Compare?handler=New" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("layers")<span>Vergleichen</span></button>
+            <button type="submit" form="bulk-form" class="mat-btn mat-btn--danger mat-btn--sm"
+                    data-confirm="Die ausgewählten Logs löschen? Ihre Dateien und Messwerte sind danach weg, und sie verschwinden aus allen Vergleichen." data-confirm-ok="Löschen">@Ui.Icon("trash")<span>Löschen</span></button>
+        </div>
+        <partial name="_LogTable" model="Model.Logs" />
+    </div>
 }
