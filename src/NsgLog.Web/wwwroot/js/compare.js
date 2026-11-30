@@ -215,6 +215,7 @@
     renderList();
     const merge = $('[data-merge]');
     if (merge) merge.hidden = items.length < 2;
+    for (const el of document.querySelectorAll('[data-auto-align], [data-auto-hint]')) el.hidden = items.length < 2;
     if (!names.length || !items.length) {
       if (plot) { plot.destroy(); plot = null; }
       emptyEl.hidden = false;
@@ -639,6 +640,41 @@
     markDirty();
     draw(false);
   }
+
+  // ---- automatic alignment by the signals (owner) ----------------------------------------------------------------------------------------
+  // The server compares the speed of one log with the engine speed of the other near what their clocks say, and answers the offsets.
+  const autoButton = $('[data-auto-align]');
+  autoButton?.addEventListener('click', async () => {
+    autoButton.disabled = true;
+    const result = $('[data-align-result]');
+    result.textContent = 'Gleiche die Signale ab …';
+    try {
+      const res = await post('AutoAlign', state());
+      const answer = await res.json().catch(() => null);
+      if (!res.ok || !Array.isArray(answer)) { result.textContent = answer?.error || 'Der Abgleich ist fehlgeschlagen.'; return; }
+      const lines = [];
+      for (const r of answer) {
+        const it = items.find((x) => x.publicId === r.logPublicId);
+        if (!it) continue;
+        if (r.error) { lines.push(`„${it.title}“: ${r.error} – unverändert.`); continue; }
+        if (r.offset != null) it.offset = r.offset;
+        const score = r.score == null ? '' : `Übereinstimmung ${nf(2).format(r.score)}`;
+        if (r.matched) {
+          const shift = r.fromClock == null ? '' : `, ${nf(1).format(Math.abs(r.fromClock))} s gegenüber der Uhrzeit verschoben`;
+          lines.push(`„${it.title}“: über ${r.signalB} ↔ ${r.signalA} abgeglichen (${score}${shift}).${r.usedClock ? '' : ' Ohne Uhrzeit: bei mehreren gleichen Läufen bitte prüfen.'}`);
+        } else {
+          lines.push(`„${it.title}“: keine sichere Übereinstimmung${score ? ` (${score})` : ''} – ${r.usedClock ? 'nach Uhrzeit ausgerichtet' : 'unverändert'}, bitte von Hand nachjustieren.`);
+        }
+      }
+      if (xAxis) { xAxis = ''; xSelect.value = ''; }
+      result.textContent = lines.join(' ');
+      range = null;
+      markDirty();
+      draw(false);
+    } finally {
+      autoButton.disabled = false;
+    }
+  });
 
   // ---- saving and merging (owner) ------------------------------------------------------------------------------------------------------
   const state = () => ({ title: null, xAxis: xAxis || null, channels: names, items: items.map((it) => ({ logPublicId: it.publicId, start: it.start, offset: it.offset })) });

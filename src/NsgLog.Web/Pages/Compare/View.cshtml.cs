@@ -52,6 +52,61 @@ public sealed class ViewModel(ComparisonService comparisons) : PageModel
         return await comparisons.SaveAsync(publicId, state, ct) ? new JsonResult(new { saved = true }) : NotFound();
     }
 
+    /// <summary>
+    /// Aligns every log to the first by their signals (speed ↔ engine speed, <see cref="Analysis.SignalAligner"/>), near what the clocks of
+    /// the two loggers say when both know when they recorded. Answers per log the offset for the page and how well the signals agree.
+    /// </summary>
+    public async Task<IActionResult> OnPostAutoAlignAsync(string publicId, [FromBody] ComparisonState state, [FromServices] LogService logs,
+        [FromServices] Storage.SeriesStore series, CancellationToken ct)
+    {
+        if (!Owner) return Forbid();
+        if (state.Items.Count < 2) return BadRequest(new { error = "Zum Abgleichen braucht es mindestens zwei Logs." });
+
+        async Task<(LogEntry Log, ComparisonItemState Item, (int Index, string Name)? Signal, double[] Time, float[] Values)?> Load(ComparisonItemState item)
+        {
+            var log = await logs.FindByPublicIdAsync(item.LogPublicId, ct);
+            if (log is null) return null;
+            var channels = log.Channels.OrderBy(c => c.Index).ToList();
+            var signal = Analysis.SignalAligner.PickSignal(channels.Select(c => (c.Name, c.Unit, c.Kind == ChannelKind.Text)).ToList());
+            if (signal is null) return (log, item, null, [], []);
+            var data = await series.ReadAsync(log.Id, [channels[signal.Value.Index].Index], ct);
+            return (log, item, (channels[signal.Value.Index].Index, signal.Value.Name), data.Time, data.Channels[channels[signal.Value.Index].Index]);
+        }
+
+        var reference = await Load(state.Items[0]);
+        if (reference?.Signal is null) return BadRequest(new { error = "Das erste Log hat keine Geschwindigkeit und keine Drehzahl, an der sich die anderen ausrichten ließen." });
+        var a = reference.Value;
+        var results = new List<object>();
+        foreach (var item in state.Items.Skip(1))
+        {
+            var other = await Load(item);
+            if (other?.Signal is null)
+            {
+                results.Add(new { logPublicId = item.LogPublicId, error = "keine Geschwindigkeit und keine Drehzahl" });
+                continue;
+            }
+
+            var b = other.Value;
+            double? clock = a.Log.RecordedAt is { } ra && b.Log.RecordedAt is { } rb ? (rb - ra).TotalSeconds : null;
+            var found = Analysis.SignalAligner.Align(a.Time, a.Values, a.Signal!.Value.Name, b.Time, b.Values, b.Signal!.Value.Name, clock);
+            // B's time + lag = A's time → the offset that puts both at the same x on the page.
+            double? Offset(double lag) => Math.Round(lag - a.Item.Start + a.Item.Offset + b.Item.Start, 3);
+            results.Add(new
+            {
+                logPublicId = item.LogPublicId,
+                offset = found is { Sure: true } ? Offset(found.Lag) : clock is { } c ? Offset(c) : null,
+                matched = found is { Sure: true },
+                score = found?.Score,
+                fromClock = found is { Sure: true } && clock is { } g ? Math.Round(found.Lag - g, 2) : (double?)null,
+                usedClock = clock is not null,
+                signalA = a.Signal.Value.Name,
+                signalB = b.Signal.Value.Name,
+            });
+        }
+
+        return new JsonResult(results);
+    }
+
     /// <summary>The logs of the comparison, aligned as they are on the page, as one new log; answers where it is.</summary>
     public async Task<IActionResult> OnPostMergeAsync(string publicId, [FromBody] ComparisonState state, [FromServices] LogService logs, CancellationToken ct)
     {

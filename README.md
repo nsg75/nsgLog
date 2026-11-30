@@ -20,8 +20,11 @@ Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
 - **Vergleich** von bis zu 8 Logs (`/v/<id>`): pro Log ein Startpunkt und ein Versatz, Verschieben per Ziehen in der Grafik oder in 0,1-s-Schritten,
   automatisch ausrichten an einem Ereignis (z. B. Vollgas, Drehzahl 3.000, Gangwechsel), X-Achse Zeit oder ein Kanal wie die Drehzahl (bis zum ersten
   Schaltvorgang), Werte aller Logs am Cursor mit Differenz zum ersten. Gespeicherte Vergleiche haben einen eigenen öffentlichen Link.
-- **Zusammenführen**: Logs verschiedener Logger (z. B. MHD und RaceBox) im Vergleich nach Uhrzeit ausrichten, fein nachschieben und zu einem
-  neuen Log mit allen Kanälen auf einer Zeitachse zusammenführen; die Originale bleiben.
+- **Zusammenführen**: Logs verschiedener Logger (z. B. MHD und RaceBox) im Vergleich **automatisch abgleichen** und zu einem neuen Log mit
+  allen Kanälen auf einer Zeitachse zusammenführen; die Originale bleiben. Der Abgleich nimmt die Uhrzeit der Logger als Anker (zwei Handys liegen
+  oft 0,5–2 s auseinander) und sucht ±5 s darum die Stelle, an der die relative Änderung von Geschwindigkeit und Drehzahl am besten übereinstimmt
+  (im Gang sind beide proportional, die Übersetzung muss man nicht kennen). An echten Logs liegt er etwa 0,3–0,5 s genau; Feinjustieren per
+  Ziehen oder Pfeil bleibt möglich.
 - **Ortsdaten** (Breiten- und Längengrad) sieht nur, wer angemeldet ist – in öffentlichen Logs und Vergleichen fehlen sie.
 
 ## Unterstützte Formate

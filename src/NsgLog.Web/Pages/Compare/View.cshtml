@@ -51,6 +51,11 @@
         <section class="mat-card" aria-labelledby="align-title">
             <div class="mat-card__head">@Ui.Icon("sparkles")<h2 class="mat-card__title" id="align-title">Automatisch ausrichten</h2></div>
             <div class="mat-card__body mat-stack">
+                @if (Model.Owner)
+                {
+                    <button type="button" class="mat-btn mat-btn--secondary mat-btn--block" data-auto-align hidden>@Ui.Icon("sparkles")<span>Automatisch abgleichen</span></button>
+                    <p class="mat-muted mat-m-0 nsg-hint" data-auto-hint hidden>Legt die Logs über ihre Signale übereinander (Geschwindigkeit ↔ Drehzahl), ausgehend von der Uhrzeit der Logger. Für Logs verschiedener Geräte.</p>
+                }
                 <div class="nsg-cmp-presets" data-presets></div>
                 <div class="nsg-cmp-event">
                     <select class="mat-select" data-event-channel aria-label="Kanal"></select>
