@@ -53,3 +53,7 @@ GitHub Actions testet jeden Push und baut auf `main` das Image `ghcr.io/nsg75/ns
 | uPlot 1.6.32 | `src/NsgLog.Web/wwwroot/lib/uplot/` | [leeoniya/uPlot](https://github.com/leeoniya/uPlot), MIT-Lizenz (`LICENSE.txt` daneben) |
 
 Diese Teile gehören ihren Autoren und stehen unter deren Bedingungen.
+
+## Lizenz
+
+Der eigene Code von nsgLog steht unter der [MIT-Lizenz](LICENSE). Ausgenommen sind die Teile unter „Fremder Code“.
