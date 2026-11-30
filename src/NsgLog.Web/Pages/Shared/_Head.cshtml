@@ -1,0 +1,15 @@
+@* The head of every page: MatUi (theme before the first paint), the app's own styles, the PWA. *@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#4d7c0f" />
+<meta name="robots" content="noindex, nofollow" />
+<title>@(ViewData["Title"] is string t ? $"{t} · nsgLog" : "nsgLog")</title>
+<script src="~/matui/matui.boot.js" asp-append-version="true"></script>
+<link rel="stylesheet" href="~/matui/matui.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+<link rel="icon" href="~/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="~/apple-touch-icon.png" />
+<link rel="manifest" href="~/manifest.webmanifest" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="nsgLog" />

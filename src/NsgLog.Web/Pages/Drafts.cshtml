@@ -1,0 +1,35 @@
+@page
+@model DraftsModel
+@{
+    ViewData["Title"] = "Entwürfe";
+    ViewData["Sub"] = "Importierte Logs, die noch nicht in der Liste stehen. Öffne einen Entwurf, um ihn vor der Freigabe zuzuschneiden.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Entwürfe", null) };
+    ViewData["Drafts"] = true;
+}
+@section HeadActions {
+    @if (Model.Drafts.Count > 1)
+    {
+        <div class="mat-page__actions">
+            <form method="post" asp-page-handler="ReleaseAll"><button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("check")<span>Alle freigeben</span></button></form>
+        </div>
+    }
+}
+
+@if (Model.Message is not null)
+{
+    <div class="mat-alert mat-alert--success">@Ui.Icon("check-circle")<div class="mat-alert__body">@Model.Message</div></div>
+}
+
+@if (Model.Drafts.Count == 0)
+{
+    <div class="mat-empty mat-empty--framed">
+        <span class="mat-empty__icon">@Ui.Icon("file-text")</span>
+        <div class="mat-empty__title">Keine Entwürfe</div>
+        <p>Logs, die automatisch ankommen oder beim Hochladen nicht direkt freigegeben werden, warten hier auf dich.</p>
+    </div>
+}
+else
+{
+    <partial name="_LogTable" model="Model.Drafts" view-data="ViewData" />
+}
+

@@ -1,0 +1,46 @@
+@model List<LogEntry>
+@{
+    var drafts = ViewData["Drafts"] is true;
+}
+<div class="mat-table-wrap">
+    <table class="mat-table">
+        <caption class="mat-sr-only">@(drafts ? "Entwürfe" : "Logs")</caption>
+        <thead>
+            <tr>
+                <th scope="col">Titel</th>
+                <th scope="col">Aufgezeichnet</th>
+                <th scope="col" class="mat-num">Dauer</th>
+                <th scope="col" class="mat-num mat-hide-sm">Kanäle</th>
+                <th scope="col" class="mat-hide-sm">Logger</th>
+                @if (drafts) { <th scope="col"><span class="mat-sr-only">Aktionen</span></th> }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var log in Model)
+            {
+                <tr>
+                    <td class="mat-table__primary">
+                        <a href="/l/@log.PublicId">@log.Title</a>
+                        @if (log.SourceLogId is not null) { <span class="mat-pill mat-pill--plain">Ausschnitt</span> }
+                        @if (!log.IsPublic) { <span class="mat-pill mat-pill--plain" title="Der Link funktioniert nur angemeldet">privat</span> }
+                    </td>
+                    <td class="mat-text-nowrap">@Ui.Date(log.RecordedAt ?? log.CreatedUtc.ToLocalTime())</td>
+                    <td class="mat-num mat-text-nowrap">@Ui.Duration(log.Duration)</td>
+                    <td class="mat-num mat-hide-sm">@log.ChannelCount</td>
+                    <td class="mat-hide-sm">@(log.Source ?? "CSV")</td>
+                    @if (drafts)
+                    {
+                        <td class="mat-table__cell-actions">
+                            <form method="post" asp-page-handler="Release" asp-route-id="@log.Id" class="nsg-inline">
+                                <button type="submit" class="mat-btn mat-btn--secondary mat-btn--sm">@Ui.Icon("check")<span>Freigeben</span></button>
+                            </form>
+                            <form method="post" asp-page-handler="Delete" asp-route-id="@log.Id" class="nsg-inline" data-confirm="Entwurf „@log.Title“ löschen?">
+                                <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="Entwurf löschen" data-tip="Löschen">@Ui.Icon("trash")</button>
+                            </form>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

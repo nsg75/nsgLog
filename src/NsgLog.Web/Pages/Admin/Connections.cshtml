@@ -1,0 +1,8 @@
+@page
+@{
+    ViewData["Title"] = "Verbindungen";
+    ViewData["Sub"] = "Was nsgLog von anderen Apps nutzt – MatOS verbindet das selbst, hier lässt es sich auch von Hand einrichten.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Verwaltung", null), ("Verbindungen", null) };
+}
+@addTagHelper *, NsgLog.Web
+<mat-connections />

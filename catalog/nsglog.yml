@@ -1,0 +1,58 @@
+# nsgLog – the entry for the MatOS store. Copy it to /data/catalog/nsglog.yml in the data volume of MatOS, then Store → Reload catalog.
+# The image is built by the GitHub Actions of github.com/nsg75/nsgLog.
+x-matos:
+  id: nsglog
+  name: nsgLog
+  tagline: Logs ansehen und vergleichen
+  description: Log-Dateien (z. B. aus dem Steuergerät) speichern, als Grafik ansehen, Läufe erkennen, Bereiche als eigenes Log speichern und vergleichen. Die Spalten werden aus jeder Datei gelesen.
+  category: Tools
+  role: app
+  state: beta
+  stateNote: Eigene App; Anmeldung über MatIdentity, noch nicht in MatDesign registriert.
+  icon: https://raw.githubusercontent.com/nsg75/nsgLog/main/src/NsgLog.Web/wwwroot/icon.svg
+  homepage: https://github.com/nsg75/nsgLog
+  # The platform contract (/api): MatOS fills MAT_API_KEY and shows the Manage tab.
+  platform: true
+  consumes:
+    - capability: identity.oidc   # the sign-in through MatIdentity (MATIDENTITY_*)
+  ui:
+    service: web
+    port: 8080
+    hostPort: 4791
+    # With MatIdentity the app is opened here: its sign-in goes on to MatIdentity and back without a click.
+    signIn: /Account/Login
+  variables:
+    - key: NSGLOG_ADMIN_PASSWORD
+      label: Passwort des lokalen Administrators
+      type: secret
+      generate: true
+      hidden: true
+    - key: TIMEZONE
+      label: Zeitzone
+      default: Europe/Berlin
+      advanced: true
+  notes:
+    - Ein Log ist über seinen Link ohne Anmeldung sichtbar, solange es freigegeben und öffentlich ist. Die Liste aller Logs sieht nur, wer angemeldet ist.
+    - Alles liegt im Volume nsglog-data (/data) – Datenbank, Originaldateien, Messwerte und Schlüssel; sichere es.
+    - Die lokale Anmeldung bleibt unter /Account/Login?local=1, auch wenn MatIdentity nicht erreichbar ist.
+  credentials:
+    - label: Benutzer (ohne MatIdentity)
+      value: admin
+    - label: Passwort
+      value: ${NSGLOG_ADMIN_PASSWORD}
+      secret: true
+
+services:
+  web:
+    image: ghcr.io/nsg75/nsglog:latest
+    restart: unless-stopped
+    environment:
+      TZ: ${TIMEZONE:-Europe/Berlin}
+      NSGLOG_ADMIN_PASSWORD: ${NSGLOG_ADMIN_PASSWORD}
+      MAT_API_KEY: ${MAT_API_KEY}
+      MAT_FRAME_ANCESTORS: ${MAT_FRAME_ANCESTORS:-}
+    volumes:
+      - nsglog-data:/data
+
+volumes:
+  nsglog-data:

@@ -1,0 +1,21 @@
+@inject IconSprite Sprite
+<!DOCTYPE html>
+<html lang="de" data-app="nsglog">
+<head>
+    <partial name="_Head" />
+</head>
+<body>
+    @Sprite.Html
+    @* Sign-in and error pages without a menu: a centred card (SHELL-11). *@
+    <main class="mat-auth" id="main">
+        <div class="mat-auth__card">
+            <div class="mat-auth__brand">
+                <span class="mat-logo" data-app="nsglog" role="img" aria-label="nsgLog">@Ui.Icon("activity")</span>
+                <div><strong>nsgLog</strong><div class="mat-muted">@(ViewData["Title"] ?? "")</div></div>
+            </div>
+            @RenderBody()
+        </div>
+    </main>
+    <script src="~/matui/matui.js" asp-append-version="true"></script>
+</body>
+</html>

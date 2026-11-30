@@ -1,0 +1,153 @@
+@page "/l/{publicId}"
+@model NsgLog.Web.Pages.Logs.ViewModel
+@{
+    var log = Model.Log;
+    ViewData["Title"] = log.Title;
+    ViewData["PublicId"] = log.PublicId;
+    var parts = new List<string> { Ui.Date(log.RecordedAt ?? log.CreatedUtc.ToLocalTime()), Ui.Duration(log.Duration), $"{log.ChannelCount} Kanäle" };
+    if (log.Source is not null) parts.Add(log.Source);
+    ViewData["Sub"] = string.Join(" · ", parts);
+    ViewData["Crumbs"] = log.Status == LogStatus.Draft
+        ? new List<(string, string?)> { ("Entwürfe", Model.Owner ? "/Drafts" : null), (log.Title, null) }
+        : new List<(string, string?)> { ("Logs", Model.Owner ? "/" : null), (log.Title, null) };
+    var link = $"{Request.Scheme}://{Request.Host}/l/{log.PublicId}";
+}
+@section Head {
+    <link rel="stylesheet" href="~/lib/uplot/uPlot.min.css" asp-append-version="true" />
+}
+@section HeadActions {
+    @if (Model.Owner)
+    {
+        <div class="mat-page__actions">
+            @if (log.Status == LogStatus.Draft)
+            {
+                <form method="post" asp-page-handler="Release" asp-route-publicId="@log.PublicId" class="nsg-inline">
+                    <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("check")<span>Freigeben</span></button>
+                </form>
+            }
+            <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon" data-copy="@link" aria-label="Link kopieren" data-tip="Link kopieren">@Ui.Icon("link")</button>
+            <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/data/logs/@log.PublicId/file" aria-label="Datei herunterladen" data-tip="Datei herunterladen">@Ui.Icon("download")</a>
+        </div>
+    }
+}
+
+@if (Model.Message is not null)
+{
+    <div class="mat-alert mat-alert--success">@Ui.Icon("check-circle")<div class="mat-alert__body">@Model.Message</div></div>
+}
+@if (log.Status == LogStatus.Draft)
+{
+    <div class="mat-alert mat-alert--info">@Ui.Icon("file-text")<div class="mat-alert__body"><strong>Entwurf.</strong> Das Log steht noch nicht in der Liste und sein Link ist nur angemeldet erreichbar. Schneide es bei Bedarf zu und gib es dann frei.</div></div>
+}
+@if (log.SourceLogId is not null)
+{
+    <div class="mat-alert mat-alert--info">@Ui.Icon("layers")<div class="mat-alert__body">
+        Ausschnitt @Model.Seconds(log.RangeStart)–@Model.Seconds(log.RangeEnd)
+        @if (Model.SourcePublicId is not null) { <text>aus <a href="/l/@Model.SourcePublicId">@Model.SourceTitle</a></text> }
+        else { <text>aus einem anderen Log</text> }.
+    </div></div>
+}
+
+<div class="nsg-viewer" data-viewer>
+    <aside class="nsg-channels mat-card" aria-label="Kanäle">
+        <div class="mat-card__head">@Ui.Icon("sliders")<h2 class="mat-card__title">Kanäle</h2><span class="mat-muted nsg-channels__count" data-channel-count></span></div>
+        <div class="mat-card__body mat-stack nsg-channels__body">
+            <div class="mat-input-icon">
+                @Ui.Icon("search")
+                <input class="mat-input" type="search" placeholder="Kanal suchen" aria-label="Kanal suchen" data-channel-search autocomplete="off" />
+            </div>
+            <ul class="nsg-channels__list" data-channel-list></ul>
+            <label class="mat-check"><input type="checkbox" data-show-constant /><span class="mat-check__text">Konstante Kanäle zeigen</span></label>
+            <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm" data-channel-none>@Ui.Icon("x")<span>Alle abwählen</span></button>
+        </div>
+    </aside>
+
+    <section class="nsg-chart mat-card" aria-label="Grafik">
+        <div class="mat-card__body mat-stack">
+            <div class="nsg-chart__tools" role="toolbar" aria-label="Grafik">
+                <button type="button" class="mat-btn mat-btn--secondary mat-btn--sm" data-run-detect>@Ui.Icon("sparkles")<span>Lauf erkennen</span></button>
+                <span class="nsg-runs" data-runs></span>
+                <span class="nsg-chart__range mat-muted" data-range></span>
+                <span class="nsg-chart__spacer"></span>
+                <div class="mat-btn-group" role="group" aria-label="Zoom">
+                    <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" data-zoom="in" aria-label="Hineinzoomen" data-tip="Hineinzoomen">@Ui.Icon("plus")</button>
+                    <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" data-zoom="out" aria-label="Herauszoomen" data-tip="Herauszoomen">@Ui.Icon("minus")</button>
+                    <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" data-zoom="reset" aria-label="Alles zeigen" data-tip="Alles zeigen">@Ui.Icon("refresh")</button>
+                </div>
+                @if (Model.Owner)
+                {
+                    <form method="post" asp-page-handler="Cut" asp-route-publicId="@log.PublicId" class="nsg-inline" data-cut-form>
+                        <input type="hidden" name="start" data-cut-start />
+                        <input type="hidden" name="end" data-cut-end />
+                        <button type="submit" class="mat-btn mat-btn--primary mat-btn--sm" data-cut disabled>@Ui.Icon("save")<span>Bereich als neues Log</span></button>
+                    </form>
+                }
+            </div>
+            <p class="mat-muted mat-m-0 nsg-hint">Ziehen markiert einen Bereich zum Hineinzoomen, Doppelklick zeigt wieder alles.</p>
+            <div class="nsg-plot" data-plot></div>
+            <div class="nsg-empty mat-muted" data-plot-empty hidden>Wähle links mindestens einen Kanal.</div>
+        </div>
+    </section>
+
+    <section class="nsg-stats mat-card" aria-labelledby="stats-title">
+        <div class="mat-card__head">@Ui.Icon("table")<h2 class="mat-card__title" id="stats-title">Im sichtbaren Bereich</h2></div>
+        <div class="mat-table-wrap">
+            <table class="mat-table mat-table--compact">
+                <thead><tr><th scope="col">Kanal</th><th scope="col" class="mat-num">Min</th><th scope="col" class="mat-num">Max</th><th scope="col" class="mat-num">Ø</th><th scope="col" class="mat-num">Anfang</th><th scope="col" class="mat-num">Ende</th><th scope="col" class="mat-num">Differenz</th></tr></thead>
+                <tbody data-stats></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div class="nsg-info">
+    @if (Model.Metadata.Count > 0 || log.MapName is not null)
+    {
+        <section class="mat-card" aria-labelledby="meta-title">
+            <div class="mat-card__head">@Ui.Icon("info")<h2 class="mat-card__title" id="meta-title">Aus der Datei</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    @if (log.Source is not null) { <dt>Logger</dt><dd>@log.Source</dd> }
+                    @if (log.MapName is not null && Model.Owner) { <dt>Map</dt><dd class="mat-text-break">@log.MapName</dd> }
+                    @foreach (var kv in Model.Metadata) { <dt>@kv.Key</dt><dd class="mat-text-break">@kv.Value</dd> }
+                    <dt>Messrate</dt><dd>@(log.SampleInterval > 0 ? (1 / log.SampleInterval).ToString("0.#", Ui.De) + " Werte/s" : "–") (@log.SampleCount Zeilen)</dd>
+                </dl>
+            </div>
+        </section>
+    }
+
+    @if (Model.Owner)
+    {
+        <form method="post" asp-page-handler="Update" asp-route-publicId="@log.PublicId" class="mat-card" aria-labelledby="props-title">
+            <div class="mat-card__head">@Ui.Icon("edit")<h2 class="mat-card__title" id="props-title">Eigenschaften</h2></div>
+            <div class="mat-card__body mat-stack">
+                <div class="mat-field">
+                    <label class="mat-label" for="title">Titel</label>
+                    <input class="mat-input" id="title" name="title" value="@log.Title" maxlength="200" required />
+                </div>
+                <div class="mat-field">
+                    <label class="mat-label" for="notes">Notiz</label>
+                    <textarea class="mat-textarea" id="notes" name="notes" rows="3" maxlength="4000" placeholder="z. B. Sprit, Außentemperatur, Strecke">@log.Notes</textarea>
+                </div>
+                <label class="mat-check"><input type="checkbox" name="isPublic" value="true" checked="@log.IsPublic" /><span class="mat-check__text">Öffentlich: der Link funktioniert ohne Anmeldung (die Fahrgestellnummer bleibt verborgen)</span></label>
+                <input type="hidden" name="isPublic" value="false" />
+            </div>
+            <div class="mat-card__foot nsg-foot">
+                <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
+                <button type="submit" class="mat-btn mat-btn--danger" form="delete-form">@Ui.Icon("trash")<span>Löschen</span></button>
+            </div>
+        </form>
+        <form method="post" asp-page-handler="Delete" asp-route-publicId="@log.PublicId" id="delete-form" data-confirm="„@log.Title“ löschen? Das lässt sich nicht rückgängig machen." data-confirm-danger></form>
+    }
+    else if (log.Notes is not null)
+    {
+        <section class="mat-card"><div class="mat-card__head">@Ui.Icon("file-text")<h2 class="mat-card__title">Notiz</h2></div><div class="mat-card__body"><p class="mat-m-0">@log.Notes</p></div></section>
+    }
+</div>
+
+<script type="application/json" id="nsg-meta">@Html.Raw(Model.MetaJson)</script>
+
+@section Scripts {
+    <script src="~/lib/uplot/uPlot.iife.min.js" asp-append-version="true"></script>
+    <script src="~/js/viewer.js" asp-append-version="true"></script>
+}

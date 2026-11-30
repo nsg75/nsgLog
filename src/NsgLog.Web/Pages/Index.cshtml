@@ -1,0 +1,36 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Logs";
+    ViewData["Sub"] = "Alle freigegebenen Logs, die neuesten zuerst.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Logs", null) };
+}
+@section HeadActions {
+    <div class="mat-page__actions"><a class="mat-btn mat-btn--primary" href="/Upload">@Ui.Icon("upload")<span>Hochladen</span></a></div>
+}
+
+@if (Model.Drafts > 0)
+{
+    <div class="mat-alert mat-alert--info">@Ui.Icon("file-text")<div class="mat-alert__body"><strong>@Model.Drafts @(Model.Drafts == 1 ? "Log wartet" : "Logs warten") auf Freigabe.</strong> <a href="/Drafts">Zu den Entwürfen</a></div></div>
+}
+
+<form method="get" class="mat-toolbar" role="toolbar" aria-label="Logs durchsuchen">
+    <div class="mat-input-icon mat-toolbar__search">
+        @Ui.Icon("search")
+        <input class="mat-input" type="search" name="q" value="@Model.Q" placeholder="Titel, Datei, Map oder Notiz" aria-label="Logs durchsuchen" autocomplete="off" enterkeyhint="search" />
+    </div>
+</form>
+
+@if (Model.Logs.Count == 0)
+{
+    <div class="mat-empty mat-empty--framed">
+        <span class="mat-empty__icon">@Ui.Icon("activity")</span>
+        <div class="mat-empty__title">@(string.IsNullOrWhiteSpace(Model.Q) ? "Noch keine Logs" : "Nichts gefunden")</div>
+        <p>@(string.IsNullOrWhiteSpace(Model.Q) ? "Lade eine CSV-Datei deines Loggers hoch – die Spalten werden aus der Datei gelesen." : "Kein Log passt zu deiner Suche.")</p>
+        <a class="mat-btn mat-btn--primary" href="/Upload">@Ui.Icon("upload")<span>Log hochladen</span></a>
+    </div>
+}
+else
+{
+    <partial name="_LogTable" model="Model.Logs" />
+}

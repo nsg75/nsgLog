@@ -1,0 +1,52 @@
+@page
+@model UploadModel
+@{
+    ViewData["Title"] = "Hochladen";
+    ViewData["Sub"] = "CSV-Dateien deines Loggers. Die Spalten werden aus jeder Datei gelesen, die Originaldatei bleibt erhalten.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Hochladen", null) };
+}
+
+@if (Model.Results.Count > 0)
+{
+    <section class="mat-card" aria-labelledby="result-title">
+        <div class="mat-card__head">@Ui.Icon("list-checks")<h2 class="mat-card__title" id="result-title">Ergebnis</h2></div>
+        <div class="mat-card__body">
+            <ul class="nsg-results">
+                @foreach (var r in Model.Results)
+                {
+                    <li>
+                        @if (r.Error is not null)
+                        {
+                            <div><span class="mat-text-danger">@Ui.Icon("x-circle")</span> <strong>@r.FileName</strong>: @r.Error</div>
+                        }
+                        else if (r.Duplicate)
+                        {
+                            <div><span class="mat-text-info">@Ui.Icon("info")</span> <strong>@r.FileName</strong> ist schon da: <a href="/l/@r.PublicId">@r.Title</a></div>
+                        }
+                        else
+                        {
+                            <div><span class="mat-text-success">@Ui.Icon("check-circle")</span> <a href="/l/@r.PublicId">@r.Title</a> <span class="mat-muted">(@r.FileName)</span></div>
+                            @foreach (var w in r.Warnings) { <div class="mat-muted">@w</div> }
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    </section>
+}
+
+<form method="post" enctype="multipart/form-data" class="mat-card">
+    <div class="mat-card__body mat-stack">
+        <div asp-validation-summary="All" class="mat-text-danger"></div>
+        <div class="mat-field">
+            <label class="mat-label" for="files">Log-Dateien</label>
+            <input class="mat-input" id="files" type="file" name="Files" accept=".csv,.txt,.log,text/csv,text/plain" multiple required />
+            <p class="mat-muted mat-m-0">Mehrere Dateien auf einmal gehen. Eine Datei, die schon hochgeladen wurde, wird erkannt und nicht doppelt angelegt.</p>
+        </div>
+        <label class="mat-check"><input type="checkbox" name="Release" value="true" checked="@Model.Release" /><span class="mat-check__text">Direkt freigeben (sonst landen die Logs unter Entwürfe)</span></label>
+        <input type="hidden" name="Release" value="false" />
+    </div>
+    <div class="mat-card__foot">
+        <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("upload")<span>Hochladen</span></button>
+    </div>
+</form>

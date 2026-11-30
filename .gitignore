@@ -1,0 +1,14 @@
+bin/
+obj/
+*.user
+.vs/
+.vscode/
+.idea/
+TestResults/
+# The data folder of a local run (database, logs, keys)
+src/NsgLog.Web/appdata/
+# Real logs stay out of the repository (they carry the VIN)
+*.mhd.csv
+logsamples/
+# Local tool settings
+.claude/

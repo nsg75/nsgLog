@@ -1,0 +1,127 @@
+@using System.Security.Claims
+@using NsgLog.Web.Platform
+@using NsgLog.Web.Services
+@inject IconSprite Sprite
+@inject LogService Logs
+@{
+    // The shell of MatUi (MatDesign ShellSkeleton): the menu on the left for a signed-in person; a page of a public log without the menu.
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var path = Context.Request.Path.Value ?? "/";
+    var drafts = signedIn ? await Logs.CountAsync(LogStatus.Draft, Context.RequestAborted) : 0;
+    var name = User.FindFirstValue(ClaimTypes.Name) ?? "";
+    var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    var crumbs = ViewData["Crumbs"] as IReadOnlyList<(string Label, string? Url)> ?? [];
+    string Current(string href, bool exact = false) => (exact ? path == href : path.StartsWith(href, StringComparison.OrdinalIgnoreCase)) ? "mat-nav__item is-active" : "mat-nav__item";
+    string? Aria(string href, bool exact = false) => (exact ? path == href : path.StartsWith(href, StringComparison.OrdinalIgnoreCase)) ? "page" : null;
+}
+<!DOCTYPE html>
+<html lang="de" data-app="nsglog">
+<head>
+    <partial name="_Head" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    <a class="mat-skip" href="#main">Zum Inhalt springen</a>
+    @Sprite.Html
+
+    <div class="mat-app@(signedIn ? "" : " nsg-app--public")">
+        @if (signedIn)
+        {
+            <aside class="mat-nav" id="mat-nav">
+                <div class="mat-nav__brand">
+                    <a href="/">
+                        <span class="mat-logo" data-app="nsglog" role="img" aria-label="nsgLog">@Ui.Icon("activity")</span>
+                        <span><span class="mat-nav__name">nsgLog</span><span class="mat-nav__tagline">Logs ansehen und vergleichen</span></span>
+                    </a>
+                    <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-nav__close" data-nav-close aria-label="Menü schließen">@Ui.Icon("x")</button>
+                </div>
+
+                <nav class="mat-nav__scroll" aria-label="Hauptmenü">
+                    <ul class="mat-nav__list">
+                        <li><a class="mat-nav__item mat-nav__item--primary" href="/Upload">@Ui.Icon("upload")<span>Hochladen</span></a></li>
+                        <li><a class="@(path == "/" || path.StartsWith("/l/") ? "mat-nav__item is-active" : "mat-nav__item")" href="/" aria-current="@(path == "/" ? "page" : null)">@Ui.Icon("activity")<span>Logs</span></a></li>
+                        <li>
+                            <a class="@Current("/Drafts")" href="/Drafts" aria-current="@Aria("/Drafts")">@Ui.Icon("file-text")<span>Entwürfe</span>
+                                @if (drafts > 0)
+                                {
+                                    <span class="mat-nav__badge">@(drafts > 99 ? "99+" : drafts.ToString())<span class="mat-sr-only"> warten auf Freigabe</span></span>
+                                }
+                            </a>
+                        </li>
+                        <li class="mat-nav__group" role="presentation">Verwaltung</li>
+                        <li><a class="@Current("/Admin/Connections")" href="/Admin/Connections" aria-current="@Aria("/Admin/Connections")">@Ui.Icon("link")<span>Verbindungen</span></a></li>
+                    </ul>
+                </nav>
+
+                <div class="mat-nav__foot">
+                    <div class="mat-nav__account">
+                        <button type="button" class="mat-user" data-menu-toggle="user-menu" aria-haspopup="menu" aria-expanded="false">
+                            <span class="mat-avatar" aria-hidden="true">@initials</span>
+                            <span class="mat-user__text"><span class="mat-user__name">@name</span><span class="mat-user__role">Administrator</span></span>
+                            @Ui.Icon("chevron-up", "mat-user__chev")
+                        </button>
+                        <partial name="_Theme" />
+                    </div>
+                    <div class="mat-nav__version">nsgLog @NsgPlatform.Version</div>
+                </div>
+            </aside>
+        }
+
+        <div class="mat-main">
+            <header class="mat-topbar">
+                @if (signedIn)
+                {
+                    <button type="button" class="mat-burger" data-nav-toggle aria-label="Menü öffnen" aria-controls="mat-nav" aria-expanded="false">@Ui.Icon("menu")</button>
+                }
+                else
+                {
+                    <a class="nsg-public-brand" href="/l/@ViewData["PublicId"]">
+                        <span class="mat-logo" data-app="nsglog" role="img" aria-label="nsgLog">@Ui.Icon("activity")</span><span>nsgLog</span>
+                    </a>
+                }
+                <nav class="mat-crumbs" aria-label="Brotkrumen">
+                    <ol>
+                        <li><a href="/">nsgLog</a></li>
+                        @foreach (var (label, url) in crumbs)
+                        {
+                            if (url is null) { <li aria-current="page">@label</li> }
+                            else { <li><a href="@url">@label</a></li> }
+                        }
+                    </ol>
+                </nav>
+                <div class="mat-topbar__actions">
+                    @await RenderSectionAsync("Actions", required: false)
+                    @if (!signedIn)
+                    {
+                        <partial name="_Theme" />
+                    }
+                </div>
+            </header>
+
+            <main class="mat-page" id="main">
+                @if (ViewData["Title"] is string title && ViewData["HideHead"] is not true)
+                {
+                    <div class="mat-page__head">
+                        <div class="mat-page__title"><h1>@title</h1>@if (ViewData["Sub"] is string sub) { <p class="mat-page__sub">@sub</p> }</div>
+                        @await RenderSectionAsync("HeadActions", required: false)
+                    </div>
+                }
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    @if (signedIn)
+    {
+        <div class="mat-menu" id="user-menu" role="menu" aria-label="@name" hidden>
+            <div class="mat-menu__head"><span class="mat-avatar" aria-hidden="true">@initials</span><div><strong>@name</strong><small>@(User.FindFirstValue(ClaimTypes.Email) ?? "Lokales Konto")</small></div></div>
+            <div class="mat-menu__sep" role="separator"></div>
+            <a class="mat-menu__item" role="menuitem" href="/Account/Logout">@Ui.Icon("logout")<span>Abmelden</span></a>
+        </div>
+    }
+
+    <script src="~/matui/matui.js" asp-append-version="true"></script>
+    <script src="~/js/pwa.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
