@@ -1,12 +1,15 @@
 @model List<LogEntry>
 @{
     var drafts = ViewData["Drafts"] is true;
+    // The list of logs: a box per row to compare several (the boxes belong to the form "compare-form" of the page).
+    var select = !drafts;
 }
 <div class="mat-table-wrap">
     <table class="mat-table">
         <caption class="mat-sr-only">@(drafts ? "Entwürfe" : "Logs")</caption>
         <thead>
             <tr>
+                @if (select) { <th scope="col" class="mat-table__select"><span class="mat-sr-only">Zum Vergleich auswählen</span></th> }
                 <th scope="col">Titel</th>
                 <th scope="col">Aufgezeichnet</th>
                 <th scope="col" class="mat-num">Dauer</th>
@@ -19,6 +22,10 @@
             @foreach (var log in Model)
             {
                 <tr>
+                    @if (select)
+                    {
+                        <td class="mat-table__select"><label class="mat-check"><input type="checkbox" name="logs" value="@log.PublicId" form="compare-form" data-compare-pick aria-label="„@log.Title“ zum Vergleich auswählen" /></label></td>
+                    }
                     <td class="mat-table__primary">
                         <a href="/l/@log.PublicId">@log.Title</a>
                         @if (log.SourceLogId is not null) { <span class="mat-pill mat-pill--plain">Ausschnitt</span> }

@@ -48,8 +48,7 @@
                                 }
                             </a>
                         </li>
-                        <li class="mat-nav__group" role="presentation">Verwaltung</li>
-                        <li><a class="@Current("/Admin/Connections")" href="/Admin/Connections" aria-current="@Aria("/Admin/Connections")">@Ui.Icon("link")<span>Verbindungen</span></a></li>
+                        <li><a class="@(path.StartsWith("/Compare", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/v/") ? "mat-nav__item is-active" : "mat-nav__item")" href="/Compare" aria-current="@Aria("/Compare", exact: true)">@Ui.Icon("layers")<span>Vergleiche</span></a></li>
                     </ul>
                 </nav>
 
@@ -75,7 +74,7 @@
                 }
                 else
                 {
-                    <a class="nsg-public-brand" href="/l/@ViewData["PublicId"]">
+                    <a class="nsg-public-brand" href="@(ViewData["HomeUrl"] as string ?? $"/l/{ViewData["PublicId"]}")">
                         <span class="mat-logo" data-app="nsglog" role="img" aria-label="nsgLog">@Ui.Icon("activity")</span><span>nsgLog</span>
                     </a>
                 }
@@ -115,6 +114,8 @@
     {
         <div class="mat-menu" id="user-menu" role="menu" aria-label="@name" hidden>
             <div class="mat-menu__head"><span class="mat-avatar" aria-hidden="true">@initials</span><div><strong>@name</strong><small>@(User.FindFirstValue(ClaimTypes.Email) ?? "Lokales Konto")</small></div></div>
+            @* The Connections area of the Mat apps (what nsgLog uses of other apps): MatOS connects everything itself, so it is only here, for a check. *@
+            <a class="mat-menu__item" role="menuitem" href="/Admin/Connections">@Ui.Icon("link")<span>Verbindungen</span></a>
             <div class="mat-menu__sep" role="separator"></div>
             <a class="mat-menu__item" role="menuitem" href="/Account/Logout">@Ui.Icon("logout")<span>Abmelden</span></a>
         </div>

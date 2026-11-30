@@ -80,6 +80,35 @@ public sealed class LogEntry
     public List<LogChannel> Channels { get; set; } = [];
 }
 
+/// <summary>A saved comparison of several logs: which logs, where each one starts and how far it is shifted, the channels and the x axis.</summary>
+public sealed class Comparison
+{
+    public int Id { get; set; }
+    /// <summary>The part of the public address (<c>/v/{PublicId}</c>).</summary>
+    public string PublicId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public bool IsPublic { get; set; } = true;
+    /// <summary>The channel on the x axis (its name, e.g. "RPM"); null = the time.</summary>
+    public string? XAxis { get; set; }
+    /// <summary>The names of the channels shown, as a JSON array.</summary>
+    public string ChannelsJson { get; set; } = "[]";
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
+    public List<ComparisonItem> Items { get; set; } = [];
+}
+
+/// <summary>One log in a comparison: it is drawn from <see cref="Start"/> on (seconds of the log), at x = time − start + offset.</summary>
+public sealed class ComparisonItem
+{
+    public int Id { get; set; }
+    public int ComparisonId { get; set; }
+    public int LogId { get; set; }
+    public LogEntry? Log { get; set; }
+    public int Order { get; set; }
+    public double Start { get; set; }
+    public double Offset { get; set; }
+}
+
 public enum ChannelKind
 {
     Number = 0,

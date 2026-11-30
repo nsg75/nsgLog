@@ -1,8 +1,8 @@
 @page
 @{
     ViewData["Title"] = "Verbindungen";
-    ViewData["Sub"] = "Was nsgLog von anderen Apps nutzt – MatOS verbindet das selbst, hier lässt es sich auch von Hand einrichten.";
-    ViewData["Crumbs"] = new List<(string, string?)> { ("Verwaltung", null), ("Verbindungen", null) };
+    ViewData["Sub"] = "Was nsgLog von anderen Apps nutzt. MatOS verbindet das selbst; von Hand nur nötig, wenn nsgLog ohne MatOS läuft.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Verbindungen", null) };
 }
 @addTagHelper *, NsgLog.Web
 <mat-connections />

@@ -22,6 +22,7 @@ builder.Services.AddSingleton<SeriesStore>();
 builder.Services.AddSingleton<IconSprite>();
 builder.Services.AddScoped<LogService>();
 builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<ComparisonService>();
 
 // The Mat platform contract (MatDesign docs/PLATFORM.md): MAT_API_KEY, the optional MATIDENTITY_* variables and what MatOS sets
 // (MAT_FRAME_ANCESTORS, MAT_PUBLIC_URL, MAT_INTERNAL_URL). MatPlatform (a copy in MatPlatform/) serves /api; NsgPlatform describes nsgLog.
@@ -79,6 +80,8 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/Error");
     // The view of one log: open to everyone with its link while the log is public (the page checks it).
     options.Conventions.AllowAnonymousToPage("/Logs/View");
+    // A saved comparison: open with its link while it is public (the page checks it).
+    options.Conventions.AllowAnonymousToPage("/Compare/View");
 });
 
 builder.Services.Configure<RequestLocalizationOptions>(options =>
@@ -107,6 +110,8 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.EnsureCreatedAsync();
+    // Tables a later version added (an existing database keeps its data).
+    foreach (var table in await SchemaUpgrader.UpgradeAsync(db)) app.Logger.LogInformation("Created the table {Table}", table);
     await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
     await scope.ServiceProvider.GetRequiredService<AccountService>()
         .SeedAsync(app.Configuration["NSGLOG_ADMIN_PASSWORD"], app.Environment.IsDevelopment(), CancellationToken.None);

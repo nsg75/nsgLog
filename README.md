@@ -5,7 +5,7 @@ Eine App für MatOS: sieht aus und verhält sich wie die Mat-Apps (MatUi, MatPla
 
 Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-## Was es kann (Stufe 1)
+## Was es kann (Stufen 1 bis 3)
 
 - **Import ohne feste Spalten**: Trennzeichen, Dezimalkomma, Zeilen `#Schlüssel: Wert`, Kopfzeile `Name (Einheit)`, Zeitspalte und Text-Spalten
   werden aus jeder Datei gelesen. MHD wird zusätzlich erkannt (Version, Map). Doppelte Dateien werden erkannt, die Originaldatei bleibt erhalten.
@@ -15,6 +15,9 @@ Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
 - **Entwürfe**: Logs, die nicht direkt freigegeben werden, warten unter *Entwürfe*.
 - **Öffentlicher Link** pro Log (`/l/<id>`), ohne Anmeldung sichtbar, solange das Log freigegeben und öffentlich ist; die Fahrgestellnummer bleibt
   dann verborgen.
+- **Vergleich** von bis zu 8 Logs (`/v/<id>`): pro Log ein Startpunkt und ein Versatz, Verschieben per Ziehen in der Grafik oder in 0,1-s-Schritten,
+  automatisch ausrichten an einem Ereignis (z. B. Vollgas, Drehzahl 3.000, Gangwechsel), X-Achse Zeit oder ein Kanal wie die Drehzahl (bis zum ersten
+  Schaltvorgang), Werte aller Logs am Cursor mit Differenz zum ersten. Gespeicherte Vergleiche haben einen eigenen öffentlichen Link.
 
 ## Einstellungen
 

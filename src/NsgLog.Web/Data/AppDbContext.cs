@@ -8,6 +8,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<UserSession> Sessions => Set<UserSession>();
     public DbSet<LogEntry> Logs => Set<LogEntry>();
     public DbSet<LogChannel> Channels => Set<LogChannel>();
+    public DbSet<Comparison> Comparisons => Set<Comparison>();
+    public DbSet<ComparisonItem> ComparisonItems => Set<ComparisonItem>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -34,6 +36,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.ToTable("Channels");
             e.HasIndex(c => new { c.LogId, c.Index }).IsUnique();
+        });
+        b.Entity<Comparison>(e =>
+        {
+            e.HasIndex(c => c.PublicId).IsUnique();
+            e.HasMany(c => c.Items).WithOne().HasForeignKey(i => i.ComparisonId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<ComparisonItem>(e =>
+        {
+            // A log that is deleted leaves the comparisons it was in.
+            e.HasOne(i => i.Log).WithMany().HasForeignKey(i => i.LogId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

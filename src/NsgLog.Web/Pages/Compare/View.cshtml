@@ -1,0 +1,139 @@
+@page "/v/{publicId}"
+@model NsgLog.Web.Pages.Compare.ViewModel
+@{
+    var c = Model.Comparison;
+    ViewData["Title"] = c.Title;
+    ViewData["HomeUrl"] = $"/v/{c.PublicId}";
+    ViewData["Sub"] = $"{c.Items.Count} Logs" + (c.XAxis is null ? "" : $" · über {c.XAxis}");
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Vergleiche", Model.Owner ? "/Compare" : null), (c.Title, null) };
+    var link = $"{Request.Scheme}://{Request.Host}/v/{c.PublicId}";
+}
+@section Head {
+    <link rel="stylesheet" href="~/lib/uplot/uPlot.min.css" asp-append-version="true" />
+}
+@section HeadActions {
+    @if (Model.Owner)
+    {
+        <div class="mat-page__actions">
+            <span class="mat-muted nsg-save-state" data-save-state aria-live="polite"></span>
+            <button type="button" class="mat-btn mat-btn--primary" data-save disabled>@Ui.Icon("save")<span>Speichern</span></button>
+            <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon" data-copy="@link" aria-label="Link kopieren" data-tip="Link kopieren">@Ui.Icon("link")</button>
+        </div>
+    }
+}
+
+@Html.AntiForgeryToken()
+@if (Model.Message is not null)
+{
+    <div class="mat-alert mat-alert--success">@Ui.Icon("check-circle")<div class="mat-alert__body">@Model.Message</div></div>
+}
+
+<div class="nsg-compare" data-compare>
+    <div class="nsg-compare__side">
+        <section class="mat-card" aria-labelledby="logs-title">
+            <div class="mat-card__head">@Ui.Icon("activity")<h2 class="mat-card__title" id="logs-title">Logs</h2></div>
+            <div class="mat-card__body mat-stack">
+                <ol class="nsg-cmp-logs" data-logs></ol>
+                <p class="mat-muted mat-m-0 nsg-hint">Start: ab hier wird verglichen (Sekunden des Logs). Versatz: verschiebt das Log auf der Zeitachse.</p>
+                @if (Model.Owner)
+                {
+                    <div class="nsg-cmp-add">
+                        <select class="mat-select" data-add-select aria-label="Log hinzufügen"><option value="">Log hinzufügen …</option></select>
+                        <button type="button" class="mat-btn mat-btn--secondary mat-btn--icon" data-add aria-label="Log hinzufügen" data-tip="Hinzufügen">@Ui.Icon("plus")</button>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="mat-card" aria-labelledby="align-title">
+            <div class="mat-card__head">@Ui.Icon("sparkles")<h2 class="mat-card__title" id="align-title">Automatisch ausrichten</h2></div>
+            <div class="mat-card__body mat-stack">
+                <div class="nsg-cmp-presets" data-presets></div>
+                <div class="nsg-cmp-event">
+                    <select class="mat-select" data-event-channel aria-label="Kanal"></select>
+                    <select class="mat-select nsg-cmp-op" data-event-op aria-label="Bedingung">
+                        <option value="ge">≥</option>
+                        <option value="le">≤</option>
+                        <option value="eq">=</option>
+                    </select>
+                    <input class="mat-input nsg-cmp-value" type="number" step="any" data-event-value aria-label="Wert" />
+                </div>
+                <button type="button" class="mat-btn mat-btn--secondary" data-align>@Ui.Icon("sparkles")<span>Alle ausrichten</span></button>
+                <p class="mat-muted mat-m-0 nsg-hint" data-align-result>Setzt den Start jedes Logs auf den ersten Moment, in dem die Bedingung eintritt, und den Versatz auf 0.</p>
+            </div>
+        </section>
+
+        <section class="mat-card nsg-channels" aria-label="Kanäle">
+            <div class="mat-card__head">@Ui.Icon("sliders")<h2 class="mat-card__title">Kanäle</h2><span class="mat-muted nsg-channels__count" data-channel-count></span></div>
+            <div class="mat-card__body mat-stack nsg-channels__body">
+                <div class="mat-input-icon">
+                    @Ui.Icon("search")
+                    <input class="mat-input" type="search" placeholder="Kanal suchen" aria-label="Kanal suchen" data-channel-search autocomplete="off" />
+                </div>
+                <ul class="nsg-channels__list" data-channel-list></ul>
+            </div>
+        </section>
+    </div>
+
+    <div class="nsg-compare__main">
+        <section class="mat-card" aria-label="Grafik">
+            <div class="mat-card__body mat-stack">
+                <div class="nsg-chart__tools" role="toolbar" aria-label="Grafik">
+                    <label class="nsg-cmp-axis"><span class="mat-muted">X-Achse</span>
+                        <select class="mat-select mat-select--sm" data-x-axis aria-label="X-Achse"><option value="">Zeit ab Start</option></select>
+                    </label>
+                    <button type="button" class="mat-btn mat-btn--ghost mat-btn--sm" data-move aria-pressed="false">@Ui.Icon("arrow-right")<span>Verschieben</span></button>
+                    <span class="nsg-chart__range mat-muted" data-range></span>
+                    <span class="nsg-chart__spacer"></span>
+                    <div class="mat-btn-group" role="group" aria-label="Zoom">
+                        <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" data-zoom="in" aria-label="Hineinzoomen" data-tip="Hineinzoomen">@Ui.Icon("plus")</button>
+                        <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" data-zoom="out" aria-label="Herauszoomen" data-tip="Herauszoomen">@Ui.Icon("minus")</button>
+                        <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" data-zoom="reset" aria-label="Alles zeigen" data-tip="Alles zeigen">@Ui.Icon("refresh")</button>
+                    </div>
+                </div>
+                <p class="mat-muted mat-m-0 nsg-hint" data-hint>Ziehen markiert einen Bereich zum Hineinzoomen, Doppelklick zeigt wieder alles.</p>
+                <div class="nsg-plot" data-plot></div>
+                <div class="nsg-empty mat-muted" data-plot-empty hidden>Wähle mindestens einen Kanal.</div>
+            </div>
+        </section>
+
+        <section class="mat-card nsg-stats" aria-labelledby="values-title">
+            <div class="mat-card__head">@Ui.Icon("table")<h2 class="mat-card__title" id="values-title">Werte am Cursor</h2><span class="mat-muted nsg-channels__count" data-cursor-x></span></div>
+            <div class="mat-table-wrap">
+                <table class="mat-table mat-table--compact">
+                    <thead data-values-head></thead>
+                    <tbody data-values></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+@if (Model.Owner)
+{
+    <div class="nsg-info">
+        <form method="post" asp-page-handler="Update" asp-route-publicId="@c.PublicId" class="mat-card" aria-labelledby="props-title">
+            <div class="mat-card__head">@Ui.Icon("edit")<h2 class="mat-card__title" id="props-title">Eigenschaften</h2></div>
+            <div class="mat-card__body mat-stack">
+                <div class="mat-field">
+                    <label class="mat-label" for="title">Titel</label>
+                    <input class="mat-input" id="title" name="title" value="@c.Title" maxlength="200" required />
+                </div>
+                <label class="mat-check"><input type="checkbox" name="isPublic" value="true" checked="@c.IsPublic" /><span class="mat-check__text">Öffentlich: der Link zeigt den Vergleich ohne Anmeldung – mit allen Logs darin, auch privaten</span></label>
+                <input type="hidden" name="isPublic" value="false" />
+            </div>
+            <div class="mat-card__foot nsg-foot">
+                <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
+                <button type="submit" class="mat-btn mat-btn--danger" form="delete-form">@Ui.Icon("trash")<span>Vergleich löschen</span></button>
+            </div>
+        </form>
+        <form method="post" asp-page-handler="Delete" asp-route-publicId="@c.PublicId" id="delete-form" data-confirm="Vergleich „@c.Title“ löschen? Die Logs bleiben erhalten." data-confirm-danger></form>
+    </div>
+}
+
+<script type="application/json" id="nsg-meta">@Html.Raw(Model.MetaJson)</script>
+
+@section Scripts {
+    <script src="~/lib/uplot/uPlot.iife.min.js" asp-append-version="true"></script>
+    <script src="~/js/compare.js" asp-append-version="true"></script>
+}

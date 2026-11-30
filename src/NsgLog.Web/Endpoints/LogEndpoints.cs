@@ -14,15 +14,23 @@ public static class LogEndpoints
         {
             var log = await logs.FindByPublicIdAsync(publicId, ct);
             if (log is null || !CanView(log, http)) return Results.NotFound();
-            var wanted = (ch ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => int.TryParse(s, out var i) ? i : -1).Where(i => i >= 0).Take(64).ToList();
-            var data = await series.ReadAsync(log.Id, wanted, ct);
-            http.Response.Headers.CacheControl = log.IsPublic && log.Status == LogStatus.Released ? "public, max-age=300" : "private, no-store";
-            return Results.Json(new
-            {
-                time = data.Time,
-                values = data.Channels.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Select(v => float.IsNaN(v) ? (float?)null : v).ToArray()),
-            });
+            var data = await series.ReadAsync(log.Id, Channels(ch), ct);
+            // Never cached: whether the log is public may change at any time.
+            http.Response.Headers.CacheControl = "private, no-store";
+            return Results.Json(new { time = data.Time, values = Values(data) });
+        }).AllowAnonymous();
+
+        // The values of a log as part of a comparison: open with the comparison's link while the comparison is public, also for a log
+        // that is not public on its own (the comparison shows it).
+        app.MapGet("/data/compare/{comparisonId}/series/{publicId}", async (string comparisonId, string publicId, string? ch, HttpContext http,
+            ComparisonService comparisons, SeriesStore series, CancellationToken ct) =>
+        {
+            var comparison = await comparisons.FindAsync(comparisonId, ct);
+            var log = comparison?.Items.Select(i => i.Log).FirstOrDefault(l => l?.PublicId == publicId);
+            if (comparison is null || log is null || !(comparison.IsPublic || http.User.Identity?.IsAuthenticated == true)) return Results.NotFound();
+            var data = await series.ReadAsync(log.Id, Channels(ch), ct);
+            http.Response.Headers.CacheControl = "private, no-store";
+            return Results.Json(new { time = data.Time, values = Values(data) });
         }).AllowAnonymous();
 
         // The file of the log: the original for an imported log, a CSV made from the values for a cut-out. Signed in only (the file names the VIN).
@@ -40,6 +48,15 @@ public static class LogEndpoints
             return Results.File(await logs.ExportCsvAsync(log, ct), "text/csv", name);
         }).RequireAuthorization();
     }
+
+    /// <summary>The channel indexes of <c>?ch=0,3,7</c> (at most 64).</summary>
+    private static List<int> Channels(string? ch)
+        => (ch ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => int.TryParse(s, out var i) ? i : -1).Where(i => i >= 0).Take(64).ToList();
+
+    /// <summary>The values per channel for JSON: null where a row has no value.</summary>
+    private static Dictionary<string, float?[]> Values(SeriesData data)
+        => data.Channels.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Select(v => float.IsNaN(v) ? (float?)null : v).ToArray());
 
     /// <summary>A released, public log for everyone; anything else for a signed-in person only.</summary>
     public static bool CanView(LogEntry log, HttpContext http)

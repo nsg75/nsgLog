@@ -50,3 +50,29 @@
   .nsg-channels { order: 2; }
   .nsg-stats { order: 3; }
 }
+
+/* A comparison: logs, alignment and channels left, chart and values right. */
+.nsg-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.nsg-toolbar .mat-toolbar__search { flex: 1; min-width: 200px; }
+.nsg-compare { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); margin-bottom: 1rem; }
+@media (min-width: 1000px) { .nsg-compare { grid-template-columns: 330px minmax(0, 1fr); } }
+@media (max-width: 999px) { .nsg-compare__main { order: -1; } }
+.nsg-compare__side, .nsg-compare__main { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.nsg-cmp-logs { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.nsg-cmp-log { border: 1px solid var(--mat-border); border-radius: 10px; padding: .5rem .6rem; display: grid; gap: .4rem; }
+.nsg-cmp-log.is-active { border-color: var(--mat-app-accent); box-shadow: 0 0 0 1px var(--mat-app-accent) inset; }
+.nsg-cmp-log__top { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.nsg-cmp-log__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.nsg-cmp-log__row { display: flex; flex-wrap: wrap; align-items: end; gap: .4rem; }
+.nsg-cmp-field { display: grid; gap: .1rem; font-size: .85em; }
+.nsg-cmp-num { width: 5.2rem; font-variant-numeric: tabular-nums; }
+.nsg-cmp-add, .nsg-cmp-event { display: flex; gap: .4rem; align-items: center; }
+.nsg-cmp-add .mat-select, .nsg-cmp-event .mat-select:first-child { flex: 1; min-width: 0; }
+.nsg-cmp-op { width: 4.5rem; }
+.nsg-cmp-value { width: 6rem; }
+.nsg-cmp-presets { display: flex; flex-wrap: wrap; gap: .25rem; }
+.nsg-cmp-axis { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.nsg-swatch--lg { width: 14px; height: 14px; }
+.nsg-dash { display: inline-block; width: 18px; border-top: 2px solid var(--mat-text-muted); vertical-align: middle; margin-right: .35rem; }
+.nsg-delta { font-size: .8em; }
+.nsg-save-state { align-self: center; font-size: .9em; }

@@ -25,6 +25,10 @@
                     <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("check")<span>Freigeben</span></button>
                 </form>
             }
+            <form method="post" asp-page="/Compare/Index" asp-page-handler="New" class="nsg-inline">
+                <input type="hidden" name="logs" value="@log.PublicId" />
+                <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("layers")<span>Vergleichen</span></button>
+            </form>
             <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon" data-copy="@link" aria-label="Link kopieren" data-tip="Link kopieren">@Ui.Icon("link")</button>
             <a class="mat-btn mat-btn--ghost mat-btn--icon" href="/data/logs/@log.PublicId/file" aria-label="Datei herunterladen" data-tip="Datei herunterladen">@Ui.Icon("download")</a>
         </div>

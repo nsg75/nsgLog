@@ -1,0 +1,39 @@
+@page
+@model NsgLog.Web.Pages.Compare.IndexModel
+@{
+    ViewData["Title"] = "Vergleiche";
+    ViewData["Sub"] = "Gespeicherte Vergleiche mehrerer Logs. Einen neuen startest du in der Liste der Logs oder in einem Log.";
+    ViewData["Crumbs"] = new List<(string, string?)> { ("Vergleiche", null) };
+}
+
+@if (Model.Comparisons.Count == 0)
+{
+    <div class="mat-empty mat-empty--framed">
+        <span class="mat-empty__icon">@Ui.Icon("layers")</span>
+        <div class="mat-empty__title">Noch keine Vergleiche</div>
+        <p>Wähle in der Liste der Logs zwei oder mehr Logs aus und klicke auf „Vergleichen“ – oder öffne ein Log und klicke dort auf „Vergleichen“.</p>
+        <a class="mat-btn mat-btn--primary" href="/">@Ui.Icon("activity")<span>Zu den Logs</span></a>
+    </div>
+}
+else
+{
+    <div class="mat-table-wrap">
+        <table class="mat-table">
+            <caption class="mat-sr-only">Vergleiche</caption>
+            <thead><tr><th scope="col">Titel</th><th scope="col" class="mat-hide-sm">Logs</th><th scope="col">Geändert</th></tr></thead>
+            <tbody>
+                @foreach (var c in Model.Comparisons)
+                {
+                    <tr>
+                        <td class="mat-table__primary">
+                            <a href="/v/@c.PublicId">@c.Title</a>
+                            @if (!c.IsPublic) { <span class="mat-pill mat-pill--plain">privat</span> }
+                        </td>
+                        <td class="mat-hide-sm">@string.Join(", ", c.Items.OrderBy(i => i.Order).Select(i => i.Log?.Title))</td>
+                        <td class="mat-text-nowrap">@Ui.Date(c.UpdatedUtc.ToLocalTime())</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
