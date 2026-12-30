@@ -12,6 +12,8 @@
   const fmtS = nf(1);
   const COLORS = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#4f46e5', '#0d9488', '#9333ea'];
   const STORE = 'nsglog.channels';
+  const STATS = ['Min', 'Max', 'Ø', 'Anfang', 'Ende', 'Differenz']; // the columns of the statistics, as in the head of the table
+  const touch = window.NsgChartTouch;
 
   const channels = meta.channels;
   const byIndex = new Map(channels.map((c) => [c.i, c]));
@@ -20,6 +22,7 @@
   let selected = [];
   let plot = null;
   let range = null; // [min, max] of the x axis, null = everything
+  let mark = null; // the time a finger touched last: the zoom buttons zoom around it
 
   // ---- which channels: the last choice (by name, so it carries over to the next log), else a guess, else the first ones -------------
   function initialSelection() {
@@ -204,6 +207,7 @@
     const keep = range;
     if (plot) plot.destroy();
     plot = new uPlot(options(plotEl.clientWidth || 600), aligned(), plotEl);
+    touch.attach(plot, { bounds: full, minSpan: () => (meta.interval || 0.1) * 4, onMark: (x) => { mark = x; } });
     if (keep) plot.setScale('x', { min: keep[0], max: keep[1] });
     else onRange(plot);
   }
@@ -235,11 +239,10 @@
 
   root.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
     if (!plot) return;
-    const [a, z] = full();
-    const min = plot.scales.x.min ?? a, max = plot.scales.x.max ?? z, mid = (min + max) / 2, half = (max - min) / 2;
-    if (b.dataset.zoom === 'reset') { range = null; plot.setScale('x', { min: a, max: z }); }
-    if (b.dataset.zoom === 'in') setRange(mid - half / 2, mid + half / 2);
-    if (b.dataset.zoom === 'out') setRange(mid - half * 2, mid + half * 2);
+    if (b.dataset.zoom === 'reset') { range = null; mark = null; const [min, max] = full(); plot.setScale('x', { min, max }); return; }
+    setRange(...touch.step(plot, b.dataset.zoom, full(), mark));
+    const u = plot;
+    requestAnimationFrame(() => { if (u === plot) touch.show(u, mark); });
   }));
 
   // ---- runs ----------------------------------------------------------------------------------------------------------------------------
@@ -287,19 +290,22 @@
       // A text channel (or one without values here) has no minimum or mean: only what it shows at the start and at the end.
       const cells = c.text || !n
         ? ['–', '–', '–', valueText(c, first), valueText(c, last), '–']
-        :[valueText(c, min), valueText(c, max), valueText(c, sum / n), valueText(c, first), valueText(c, last), valueText(c, last - first)];
+        : [valueText(c, min), valueText(c, max), valueText(c, sum / n), valueText(c, first), valueText(c, last), valueText(c, last - first)];
       const name = document.createElement('td');
+      name.className = 'mat-table__primary';
       const sw = document.createElement('span');
       sw.className = 'nsg-swatch';
       sw.style.background = colorOf(i);
       name.append(sw, ' ', c.unit ? `${c.name} (${c.unit})` : c.name);
       tr.append(name);
-      for (const t of cells) {
+      // On a phone a row is a card without the head of the table: every value says itself what it is.
+      cells.forEach((t, k) => {
         const td = document.createElement('td');
-        td.className = 'mat-num';
+        td.className = 'mat-num mat-table__keep-label';
+        td.dataset.label = STATS[k];
         td.textContent = t;
         tr.append(td);
-      }
+      });
       body.append(tr);
     }
   }
@@ -309,6 +315,7 @@
   new MutationObserver(() => draw()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw());
 
+  if (touch.coarse) $('[data-hint]').textContent = touch.HINT;
   selected = initialSelection();
   renderList();
   draw();

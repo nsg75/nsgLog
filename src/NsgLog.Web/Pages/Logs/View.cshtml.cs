@@ -42,7 +42,7 @@ public sealed partial class ViewModel(LogService logs) : PageModel
             SourcePublicId = source.PublicId;
         }
 
-        // The VIN (and anything named like it) only for the owner.
+        // The VIN and the map (and anything named like them) only for the owner.
         var metadata = JsonSerializer.Deserialize<Dictionary<string, string>>(log.MetadataJson) ?? [];
         Metadata = metadata.Where(kv => Owner || !PrivateChannels.IsPrivateKey(kv.Key)).ToList();
 
@@ -53,7 +53,7 @@ public sealed partial class ViewModel(LogService logs) : PageModel
             duration = log.Duration,
             interval = log.SampleInterval,
             owner = Owner,
-            channels = log.Channels.OrderBy(c => c.Index).Where(c => Owner || !PrivateChannels.IsPrivate(c.Name)).Select(c => new
+            channels = log.Channels.OrderBy(c => c.Index).Where(c => Owner || !PrivateChannels.IsPrivate(c)).Select(c => new
             {
                 i = c.Index,
                 name = c.Name,

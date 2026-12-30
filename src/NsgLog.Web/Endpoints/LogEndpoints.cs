@@ -52,11 +52,11 @@ public static class LogEndpoints
         }).RequireAuthorization();
     }
 
-    /// <summary>The asked channels a viewer may have: everything for the owner, nothing that says where (GPS) for anyone else.</summary>
+    /// <summary>The asked channels a viewer may have: everything for the owner, nothing that says where (GPS) or names the tune for anyone else.</summary>
     private static List<int> Visible(LogEntry log, List<int> asked, Viewer viewer)
         => Access.SeesPrivateData(log, viewer)
             ? asked
-            : asked.Where(i => log.Channels.FirstOrDefault(c => c.Index == i) is { } c && !Infrastructure.PrivateChannels.IsPrivate(c.Name)).ToList();
+            : asked.Where(i => log.Channels.FirstOrDefault(c => c.Index == i) is { } c && !Infrastructure.PrivateChannels.IsPrivate(c)).ToList();
 
     /// <summary>The channel indexes of <c>?ch=0,3,7</c> (at most 64).</summary>
     private static List<int> Channels(string? ch)

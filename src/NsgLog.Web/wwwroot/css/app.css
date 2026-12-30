@@ -30,8 +30,9 @@
 .nsg-chart__range { font-variant-numeric: tabular-nums; }
 .nsg-runs { display: inline-flex; flex-wrap: wrap; gap: .25rem; color: var(--mat-text-muted); }
 .nsg-hint { font-size: .85em; }
-@media (pointer: coarse) { .nsg-hint { display: none; } }
 .nsg-plot { width: 100%; min-height: 260px; }
+/* Under a finger (js/chart-touch.js): up and down scrolls the page, everything else is the chart's; a long press selects nothing. */
+.nsg-plot .u-wrap { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .nsg-empty { padding: 3rem 1rem; text-align: center; }
 
 /* uPlot in the colours of MatUi (light and dark). */
@@ -72,6 +73,15 @@
 .nsg-cmp-axis { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
 .nsg-swatch--lg { width: 14px; height: 14px; }
 .nsg-dash { display: inline-block; width: 18px; border-top: 2px solid var(--mat-text-muted); vertical-align: middle; margin-right: .35rem; }
-.nsg-delta { font-size: .8em; }
+.nsg-delta { display: block; font-size: .8em; }
+/* The values at the cursor on a phone: a card per channel, a line per log with its colour, name and value (above 720 px the head of the table says it). */
+.nsg-values__swatch { display: none; }
+@media (max-width: 720px) {
+  .nsg-values td { gap: var(--mat-space-2); }
+  .nsg-values td:first-child { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+  .nsg-values td::before { order: 1; flex: 1 1 40%; min-width: 0; overflow-wrap: anywhere; }
+  .nsg-values td > span { order: 2; flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .nsg-values td > .nsg-values__swatch { display: inline-block; order: 0; flex: none; margin-right: 0; }
+}
 .nsg-save-state { align-self: center; font-size: .9em; }
 .nsg-card-action { margin-left: auto; }

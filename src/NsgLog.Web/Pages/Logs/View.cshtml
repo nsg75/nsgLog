@@ -92,7 +92,7 @@
                     </form>
                 }
             </div>
-            <p class="mat-muted mat-m-0 nsg-hint">Ziehen markiert einen Bereich zum Hineinzoomen, Doppelklick zeigt wieder alles.</p>
+            <p class="mat-muted mat-m-0 nsg-hint" data-hint>Ziehen markiert einen Bereich zum Hineinzoomen, Doppelklick zeigt wieder alles.</p>
             <div class="nsg-plot" data-plot></div>
             <div class="nsg-empty mat-muted" data-plot-empty hidden>Wähle links mindestens einen Kanal.</div>
         </div>
@@ -157,5 +157,6 @@
 
 @section Scripts {
     <script src="~/lib/uplot/uPlot.iife.min.js" asp-append-version="true"></script>
+    <script src="~/js/chart-touch.js" asp-append-version="true"></script>
     <script src="~/js/viewer.js" asp-append-version="true"></script>
 }

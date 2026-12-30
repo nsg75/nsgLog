@@ -1,7 +1,10 @@
 # Review: nsgLog am Handy
 
 Stand 29.12.2026, geprüft wurde Version 0.5.0 (`db2cce1`). Schwerpunkt: Darstellung und Bedienung am Handy, dazu Fehler, die dabei im Code
-aufgefallen sind. **Am Code ist nichts geändert**, diese Datei ist nur der Bericht.
+aufgefallen sind.
+
+**Nachtrag 30.12.2026:** Die fünf hohen Punkte (L1 bis L5) sind in 0.5.1 behoben, mitbehoben sind Teile von L14 und L42. Alles andere ist offen.
+Die Beschreibungen unten zeigen den Stand davor.
 
 ## Ergebnis
 
@@ -37,7 +40,7 @@ Pfade gelten ab `src/NsgLog.Web/`. Aufwand: klein = wenige Zeilen, mittel = eige
 
 ## Hoch
 
-### L1 · Statistik „Im sichtbaren Bereich“ zeigt sechs Zahlen ohne Bezeichnung
+### L1 · Statistik „Im sichtbaren Bereich“ zeigt sechs Zahlen ohne Bezeichnung – behoben in 0.5.1
 `wwwroot/js/viewer.js:297` · klein · ✔
 
 Unter 720 px macht MatUi aus Tabellenzeilen Karten und blendet den Kopf aus. Die Zellen aus dem Skript haben kein `data-label`. Pro Kanal stehen deshalb
@@ -46,7 +49,7 @@ Min, Max, Ø, Anfang, Ende und Differenz als nackte Zahlen untereinander. „Hö
 **Lösung:** Erste Zelle `mat-table__primary`, jede Wertzelle `data-label` und `mat-table__keep-label`. Kein eigenes CSS nötig, die Karte wird bei drei
 Kanälen 340 statt 877 px hoch.
 
-### L2 · „Werte am Cursor“ sagt nicht, welcher Wert zu welchem Log gehört
+### L2 · „Werte am Cursor“ sagt nicht, welcher Wert zu welchem Log gehört – behoben in 0.5.1
 `wwwroot/js/compare.js:364` · klein · ✔
 
 Gleiche Ursache. Es fehlen Log-Name und Farbe, also genau das, worum es beim Vergleich geht. Im Querformat stimmt die Tabelle.
@@ -54,7 +57,7 @@ Gleiche Ursache. Es fehlen Log-Name und Farbe, also genau das, worum es beim Ver
 **Lösung:** `data-label` mit dem Titel des Logs, dazu das Farbfeld in die Zelle. Wert und Differenz in ein gemeinsames `<span>`. Damit lange Titel den Wert
 nicht hinausschieben: `.nsg-stats td::before { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere }` unter 720 px.
 
-### L3 · Die Grafik kennt keine Fingergesten
+### L3 · Die Grafik kennt keine Fingergesten – behoben in 0.5.1, auf einem echten iPhone noch nicht geprüft
 `wwwroot/js/viewer.js:184`, `:239` · `wwwroot/js/compare.js:268` · mittel · ✔ (in der Log-Ansicht)
 
 uPlot verarbeitet nur Mausereignisse. Wischen und Ziehen tun nichts, zwei Finger vergrößern die ganze Webseite statt der Zeitachse. Es bleiben `+` und `−`,
@@ -65,7 +68,7 @@ Vergleich verschwindet ein kurzes Log am Anfang schon nach dem ersten `+`.
 scrollt weiter die Seite (`e.targetTouches` verwenden, bei eingeschaltetem „Verschieben“ aussetzen). Zusätzlich `+` und `−` um die zuletzt angetippte Stelle
 zoomen lassen. Auf einem echten iPhone prüfen.
 
-### L4 · Alle Rückmeldungen beim Ausrichten sind unsichtbar
+### L4 · Alle Rückmeldungen beim Ausrichten sind unsichtbar – behoben in 0.5.1
 `wwwroot/css/app.css:33` · `Pages/Compare/View.cshtml:84` · klein · ✔
 
 `.nsg-hint` wird auf Touch-Geräten ausgeblendet, um Maus-Hinweise zu verstecken. Die Ergebniszeile trägt dieselbe Klasse. „nicht gefunden in …“, „keine
@@ -75,7 +78,7 @@ eine unbrauchbare, ohne sichtbare Erklärung.
 **Lösung:** Ergebniszeile mit eigener Klasse und `role="status"`. Auch die Erklärungen in Zeile 53 und 71 sichtbar lassen. Ausblenden nur den Satz mit
 „Ziehen markiert … Doppelklick“.
 
-### L5 · Zwei Knöpfe „Speichern“, der untere verwirft die Ausrichtung
+### L5 · Zwei Knöpfe „Speichern“, der untere verwirft die Ausrichtung – behoben in 0.5.1
 `Pages/Compare/View.cshtml:147` · `wwwroot/js/compare.js:714` · klein · ✔
 
 Der obere Knopf speichert Ausrichtung und Kanäle, der untere nur Titel und Sichtbarkeit. Wer unten speichert, liest „Gespeichert.“ und hat die Ausrichtung
@@ -231,6 +234,12 @@ Lösung: Nach Schlüssel gruppieren und Werte verbinden. In `Upload.cshtml.cs` F
 | L53 | Dauer ab einer Stunde: „1:48:19 min“ | `Infrastructure/Ui.cs:25` | ab 3600 s „h“ |
 | L54 | Service Worker behält alte Dateien im Speicher | `sw.js:15` | Einträge mit altem `?v=` löschen, `/icon` nicht speichern |
 | L55 | Grüne Statusleiste passt nicht zur grauen Kopfleiste | `Pages/Shared/_Head.cshtml:5` | Farbe der Kopfleiste setzen, oder MatUi ab 0.13.1 |
+
+**Beim Beheben gefunden (30.12.2026), offen:**
+
+| Nr. | Problem | Stelle | Lösung |
+|---|---|---|---|
+| L56 | Mit MatIdentity wirken `?local=1`, `?signedOut=1` und `?ssoError=1` nicht, nur `true` wird gelesen: „Lokal anmelden“ und Abmelden führen wieder zu MatIdentity ✔ | `Pages/Account/Login.cshtml.cs:17` | Werte selbst aus der Adresse lesen, wie nsgVaultSync 0.1.1 |
 
 ## Was gut ist
 

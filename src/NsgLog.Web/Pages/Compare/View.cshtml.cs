@@ -152,7 +152,7 @@ public sealed class ViewModel(ComparisonService comparisons) : PageModel
     private async Task<Comparison?> OwnComparisonAsync(string publicId, CancellationToken ct)
         => await comparisons.FindAsync(publicId, ct) is { } comparison && Access.CanManage(comparison, Viewer) ? comparison : null;
 
-    /// <param name="place">Whether the viewer may have the channels that say where (GPS): the owner of the log only.</param>
+    /// <param name="place">Whether the viewer may have the private channels (<see cref="PrivateChannels"/>): the owner of the log only.</param>
     private static object Item(LogEntry log, double start, double offset, bool place) => new
     {
         publicId = log.PublicId,
@@ -163,7 +163,7 @@ public sealed class ViewModel(ComparisonService comparisons) : PageModel
         interval = log.SampleInterval,
         // The local time of the first row (from the file name or the time column), for "Nach Uhrzeit ausrichten".
         recordedAt = log.RecordedAt?.ToString("yyyy-MM-ddTHH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture),
-        channels = log.Channels.OrderBy(c => c.Index).Where(c => place || !PrivateChannels.IsPrivate(c.Name)).Select(c => new
+        channels = log.Channels.OrderBy(c => c.Index).Where(c => place || !PrivateChannels.IsPrivate(c)).Select(c => new
         {
             i = c.Index,
             name = c.Name,

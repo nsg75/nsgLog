@@ -81,7 +81,7 @@
                     <input class="mat-input nsg-cmp-value" type="number" step="any" data-event-value aria-label="Wert" />
                 </div>
                 <button type="button" class="mat-btn mat-btn--secondary" data-align>@Ui.Icon("sparkles")<span>Alle ausrichten</span></button>
-                <p class="mat-muted mat-m-0 nsg-hint" data-align-result>Setzt den Start jedes Logs auf den ersten Moment, in dem die Bedingung eintritt, und den Versatz auf 0.</p>
+                <p class="mat-muted mat-m-0 nsg-hint" data-align-result role="status">Setzt den Start jedes Logs auf den ersten Moment, in dem die Bedingung eintritt, und den Versatz auf 0.</p>
             </div>
         </section>
 
@@ -122,7 +122,7 @@
         <section class="mat-card nsg-stats" aria-labelledby="values-title">
             <div class="mat-card__head">@Ui.Icon("table")<h2 class="mat-card__title" id="values-title">Werte am Cursor</h2><span class="mat-muted nsg-channels__count" data-cursor-x></span></div>
             <div class="mat-table-wrap">
-                <table class="mat-table mat-table--compact">
+                <table class="mat-table mat-table--compact nsg-values">
                     <thead data-values-head></thead>
                     <tbody data-values></tbody>
                 </table>
@@ -134,7 +134,7 @@
 @if (Model.Owner)
 {
     <div class="nsg-info">
-        <form method="post" asp-page-handler="Update" asp-route-publicId="@c.PublicId" class="mat-card" aria-labelledby="props-title">
+        <form method="post" asp-page-handler="Update" asp-route-publicId="@c.PublicId" class="mat-card" aria-labelledby="props-title" data-props>
             <div class="mat-card__head">@Ui.Icon("edit")<h2 class="mat-card__title" id="props-title">Eigenschaften</h2></div>
             <div class="mat-card__body mat-stack">
                 <div class="mat-field">
@@ -142,6 +142,7 @@
                     <input class="mat-input" id="title" name="title" value="@c.Title" maxlength="200" required />
                 </div>
                 <partial name="_Visibility" model="c.Visibility" view-data='new ViewDataDictionary(ViewData) { ["Hint"] = "Deine eigenen Logs darin zeigt der Vergleich so, wie er sichtbar ist – auch private. Logs anderer sieht nur, wer sie ohnehin sehen darf." }' />
+                <div class="mat-alert mat-alert--danger" role="alert" data-props-error hidden>@Ui.Icon("alert")<div class="mat-alert__body"><strong>Nicht gespeichert.</strong> Ausrichtung und Kanäle ließen sich nicht sichern, deshalb wurde auch hier nichts geändert. Prüfe die Verbindung und ob du noch angemeldet bist, dann speichere noch einmal.</div></div>
             </div>
             <div class="mat-card__foot nsg-foot">
                 <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("save")<span>Speichern</span></button>
@@ -156,5 +157,6 @@
 
 @section Scripts {
     <script src="~/lib/uplot/uPlot.iife.min.js" asp-append-version="true"></script>
+    <script src="~/js/chart-touch.js" asp-append-version="true"></script>
     <script src="~/js/compare.js" asp-append-version="true"></script>
 }

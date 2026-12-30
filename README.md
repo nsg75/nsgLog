@@ -12,7 +12,8 @@ Konzept und Ausbaustufen: [docs/KONZEPT.md](docs/KONZEPT.md).
   und Text-Spalten werden aus jeder Datei gelesen. Erkannt werden zusätzlich MHD (Version, Map) und RaceBox (Einheiten). **VBO** (Racelogic VBOX,
   Export von RaceBox, Dragy, RaceChrono …) hat einen eigenen Leser. Doppelte Dateien werden erkannt, die Originaldatei bleibt erhalten.
 - **Einzelansicht**: Kanäle ein- und ausblenden (die Auswahl wird für das nächste Log gemerkt), eine Y-Achse pro Einheit, Lücken der Aufzeichnung,
-  Zoomen per Ziehen oder Knopf, Werte am Cursor, Min/Max/Ø/Anfang/Ende/Differenz für den sichtbaren Bereich.
+  Zoomen per Ziehen oder Knopf, Werte am Cursor, Min/Max/Ø/Anfang/Ende/Differenz für den sichtbaren Bereich. Am Handy: seitlich wischen zeigt die
+  Werte, zwei Finger zoomen und verschieben, `+` und `−` zoomen um die zuletzt berührte Stelle (auch im Vergleich).
 - **Lauf erkennen** (Gaspedal ab 95 %, Schaltpausen bis 1,5 s überbrückt) und **Bereich als neues Log speichern** (das Original bleibt).
 - **Entwürfe**: Logs, die nicht direkt freigegeben werden, warten unter *Entwürfe*.
 - **Mehrere Benutzer** ([docs/MEHRBENUTZER.md](docs/MEHRBENUTZER.md)): jedes Log, jeder Entwurf und jeder Vergleich hat einen Besitzer und eine

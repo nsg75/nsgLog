@@ -1,3 +1,4 @@
+using NsgLog.Web.Data;
 using NsgLog.Web.Import;
 using NsgLog.Web.Infrastructure;
 
@@ -100,8 +101,52 @@ public sealed class FormatTests
     [InlineData("Lambda 1", false)]
     [InlineData("Load act.", false)]
     [InlineData("Long. Accel", false)]
-    public void Positions_are_private(string name, bool isPrivate)
+    [InlineData("MHD 5.24 00001234567890 annas_map_v4.mhd", true)]
+    [InlineData("MHD 5.24 00001234567890 annas_map_v4.mhd (MHD 5.24)", true)]
+    [InlineData("MHD 5.24 annas_map.mhd", true)]
+    [InlineData("AP Info:", true)]
+    [InlineData("SimosTools R1.74 annas_map", true)]
+    [InlineData("RPM (MHD 5.24)", false)]
+    [InlineData("Map Slot", false)]
+    public void Positions_and_columns_that_name_the_tune_are_private(string name, bool isPrivate)
+        => Assert.Equal(isPrivate, PrivateChannels.IsPrivate(name));
+
+    [Fact]
+    public void A_column_of_words_named_like_the_tune_is_private()
     {
-        Assert.Equal(isPrivate, PrivateChannels.IsPrivate(name));
+        Assert.True(PrivateChannels.IsPrivate(new LogChannel { Name = "Tune Name", Kind = ChannelKind.Text }));
+        Assert.False(PrivateChannels.IsPrivate(new LogChannel { Name = "Map Slot" }));
+        Assert.False(PrivateChannels.IsPrivate(new LogChannel { Name = "Fuel mode", Kind = ChannelKind.Text }));
     }
+
+    [Theory]
+    [InlineData("VIN", true)]
+    [InlineData("Map", true)]
+    [InlineData("MHD 2.5: Map", true)]
+    [InlineData("map_name", true)]
+    [InlineData("MapVersion", true)]
+    [InlineData("Tune file", true)]
+    [InlineData("Calibration file", true)]
+    [InlineData("AP Info", true)]
+    [InlineData("SimosTools", true)]
+    [InlineData("CurrentMap", true)]
+    [InlineData("ECUMap", true)]
+    [InlineData("MapID", true)]
+    [InlineData("CustomTune", true)]
+    [InlineData("Tuningdatei", true)]
+    [InlineData("Kennfeld", true)]
+    [InlineData("Flash file", true)]
+    [InlineData("VIN_Number", true)]
+    [InlineData("VinNumber", true)]
+    [InlineData("MAP Sensor", false)]
+    [InlineData("TMAP_V", false)]
+    [InlineData("Map v3 Lauf 1: Fahrer", false)]
+    [InlineData("Ecu CALID", false)]
+    [InlineData("Firmware", false)]
+    [InlineData("Session Type", false)]
+    [InlineData("Mapping", false)]
+    [InlineData("Interface", false)]
+    [InlineData("Sample Rate", false)]
+    public void Lines_that_name_the_car_or_its_tune_are_private(string key, bool isPrivate)
+        => Assert.Equal(isPrivate, PrivateChannels.IsPrivateKey(key));
 }

@@ -120,6 +120,21 @@ public sealed class OwnershipTests : IAsyncLifetime
         Assert.DoesNotContain("WBA0000000TEST", merged.MetadataJson);
         Assert.Contains("WBA1111111BEN0", merged.MetadataJson);
 
+        // The same with the map, which MHD names in a column of its own.
+        const string mhd = "Time,RPM,MHD 2.5 N55 annas_map_v4.mhd\n0,1000,0\n0.1,1100,0\n0.2,1200,0\n0.3,1300,0\n";
+        var annaMap = await ImportAsync(_anna, Visibility.Users, "m.csv", mhd);
+        Assert.Contains("annas_map_v4", annaMap.MetadataJson);
+        var withMap = await _logs.MergeAsync([new(annaMap.PublicId, 0, 0), new(benOwn.PublicId, 0, 0)], _ben, CancellationToken.None);
+        Assert.DoesNotContain("annas_map_v4", withMap!.MetadataJson);
+        Assert.Null(withMap.MapName);
+
+        // Up to 0.3.0 that column became a channel: it does not come along either, and only the owner gets it.
+        var old = await _db.Logs.Include(l => l.Channels).SingleAsync(l => l.Id == annaMap.Id);
+        old.Channels.Single(c => c.Name == "RPM").Name = "MHD 2.5 N55 annas_map_v4.mhd";
+        await _db.SaveChangesAsync();
+        var withOld = await _logs.MergeAsync([new(annaMap.PublicId, 0, 0), new(annaShared.PublicId, 0, 0), new(benOwn.PublicId, 0, 0)], _ben, CancellationToken.None);
+        Assert.DoesNotContain(withOld!.Channels, c => (c.Name + c.Header).Contains("annas_map_v4"));
+
         // A private log of Anna cannot be merged by Ben at all.
         var annaPrivate = await ImportAsync(_anna, Visibility.Private, "p.csv", Csv + "\n0.4,1400,14,48.1,11.6\n0.5,1500,15,48.1,11.6");
         Assert.Null(await _logs.MergeAsync([new(annaPrivate.PublicId, 0, 0), new(annaShared.PublicId, 0, 0)], _ben, CancellationToken.None));

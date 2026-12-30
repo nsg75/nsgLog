@@ -283,7 +283,7 @@ public sealed class LogService(AppDbContext db, SeriesStore series, NsgPaths pat
             var gap = Math.Max(log.SampleInterval * 5, 0.5);
             foreach (var channel in log.Channels.OrderBy(c => c.Index))
             {
-                if (foreign && PrivateChannels.IsPrivate(channel.Name)) continue;
+                if (foreign && PrivateChannels.IsPrivate(channel)) continue;
                 var name = channel.Name;
                 if (!names.Add(name))
                 {

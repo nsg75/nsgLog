@@ -14,6 +14,7 @@
   const DASHES = [[], [7, 4], [2, 3], [10, 3, 2, 3]];
   const STORE = 'nsglog.compare.channels';
   const MAX_LOGS = 8;
+  const touch = window.NsgChartTouch;
 
   // ---- state ---------------------------------------------------------------------------------------------------------------------------
   const items = meta.items.map(prepare);
@@ -22,8 +23,10 @@
   let active = Math.max(0, items.length - 1);
   let moving = false;
   let dirty = false;
+  let edits = 0; // counts the changes, so a save knows whether something changed while it ran
   let plot = null;
   let range = null;
+  let mark = null; // the x a finger touched last: the zoom buttons zoom around it
   let built = null; // the data of the chart and, per log, its own x and values (for the values at the cursor)
 
   function prepare(it) {
@@ -61,6 +64,7 @@
   function markDirty() {
     if (!meta.owner) return;
     dirty = true;
+    edits++;
     const button = $('[data-save]');
     if (button) button.disabled = false;
     const label = $('[data-save-state]');
@@ -237,7 +241,8 @@
     plot = new uPlot(options(plotEl.clientWidth || 600), built.data, plotEl);
     if (keep) plot.setScale('x', { min: keep[0], max: keep[1] });
     else onRange(plot);
-    attachMove(plot);
+    if (moving) attachMove(plot);
+    else touch.attach(plot, { bounds: wholeAxis, minSpan: narrowest, onMark: (x) => { mark = x; } });
     renderValues(null);
   }
 
@@ -262,31 +267,40 @@
     $('[data-range]').textContent = zoomed ? `${xText(min)} – ${xText(max)}` : '';
   }
 
+  const wholeAxis = () => { const xs = plot.data[0]; return [xs[0], xs[xs.length - 1]]; };
+  // The narrowest range two fingers zoom to: a few values of the fastest log, or a piece of the channel the logs are drawn over.
+  function narrowest() {
+    const [a, z] = wholeAxis();
+    return xAxis ? (z - a) / 100 : Math.min(...items.map((it) => it.interval || 0.1)) * 4;
+  }
+
   root.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
     if (!plot) return;
-    const xs = plot.data[0], a = xs[0], z = xs[xs.length - 1];
-    const min = plot.scales.x.min ?? a, max = plot.scales.x.max ?? z, mid = (min + max) / 2, half = (max - min) / 2;
-    if (b.dataset.zoom === 'reset') { range = null; plot.setScale('x', { min: a, max: z }); return; }
-    const f = b.dataset.zoom === 'in' ? 0.5 : 2;
-    plot.setScale('x', { min: Math.max(a, mid - half * f), max: Math.min(z, mid + half * f) });
+    const [a, z] = wholeAxis();
+    if (b.dataset.zoom === 'reset') { range = null; mark = null; plot.setScale('x', { min: a, max: z }); return; }
+    const [min, max] = touch.step(plot, b.dataset.zoom, [a, z], mark);
+    if (max > min) plot.setScale('x', { min, max });
+    const u = plot;
+    requestAnimationFrame(() => { if (u === plot) touch.show(u, mark); });
   }));
 
   // ---- shifting a log with the mouse or a finger ---------------------------------------------------------------------------------------
   const moveBtn = $('[data-move]');
+  const HINT = touch.coarse ? touch.HINT : 'Ziehen markiert einen Bereich zum Hineinzoomen, Doppelklick zeigt wieder alles.';
+  $('[data-hint]').textContent = HINT;
   function setMoving(on) {
     moving = on && !xAxis;
     moveBtn.setAttribute('aria-pressed', String(moving));
     moveBtn.classList.toggle('mat-btn--primary', moving);
     moveBtn.classList.toggle('mat-btn--ghost', !moving);
     $('[data-hint]').textContent = moving
-      ? `Ziehen in der Grafik verschiebt „${items[active]?.title ?? ''}“ (oben in der Liste auswählen, welches Log).`
-      : 'Ziehen markiert einen Bereich zum Hineinzoomen, Doppelklick zeigt wieder alles.';
+      ? `Ziehen in der Grafik verschiebt „${items[active]?.title ?? ''}“ (unter „Logs“ auswählen, welches Log).`
+      : HINT;
     draw();
   }
   moveBtn.addEventListener('click', () => setMoving(!moving));
 
   function attachMove(u) {
-    if (!moving) return;
     const over = u.over;
     over.style.cursor = 'ew-resize';
     over.style.touchAction = 'none';
@@ -321,10 +335,17 @@
     return lo;
   }
 
+  const swatchOf = (n, cls = '') => {
+    const sw = document.createElement('span');
+    sw.className = `nsg-swatch ${cls}`.trim();
+    sw.style.background = colorOf(n);
+    return sw;
+  };
+
   function renderValues(x) {
     const head = $('[data-values-head]');
     const body = $('[data-values]');
-    $('[data-cursor-x]').textContent = x == null ? 'Zeige mit der Maus in die Grafik' : `bei ${xText(x)}`;
+    $('[data-cursor-x]').textContent = x == null ? (touch.coarse ? 'Tippe in die Grafik' : 'Zeige mit der Maus in die Grafik') : `bei ${xText(x)}`;
     head.textContent = '';
     body.textContent = '';
     const tr = document.createElement('tr');
@@ -336,10 +357,7 @@
       const th = document.createElement('th');
       th.scope = 'col';
       th.className = 'mat-num';
-      const sw = document.createElement('span');
-      sw.className = 'nsg-swatch';
-      sw.style.background = colorOf(n);
-      th.append(sw, it.title);
+      th.append(swatchOf(n), it.title);
       tr.append(th);
     });
     head.append(tr);
@@ -358,17 +376,21 @@
           // Only a row close to the cursor counts (not the end of a log that stopped earlier).
           const tol = xAxis ? Math.max(50, Math.abs(x) * 0.02) : Math.max((it.interval || 0.1) * 2, 0.2);
           const col = colsOf(it).indexOf(name);
-          if (col >= 0 && i >= 0 && Math.abs(table[0][i] - x) <= tol) v = table[col + 1][i];
+          if (col >= 0 && i >= 0 && Math.abs(table[0][i] - x) <= tol) v = table[col + 1]?.[i]; // not there yet while a new channel loads
         }
         if (n === 0) ref = v;
+        // On a phone a row is a card without the head of the table: every value names its log, with its colour.
         const td = document.createElement('td');
         td.className = 'mat-num';
-        td.textContent = valueText(name, v);
+        td.dataset.label = it.title;
+        const value = document.createElement('span');
+        value.textContent = valueText(name, v);
+        td.append(swatchOf(n, 'nsg-values__swatch'), value);
         if (n > 0 && v != null && ref != null && !union().find((u) => u.name === name)?.text) {
-          const d = document.createElement('div');
+          const d = document.createElement('span');
           d.className = 'mat-muted nsg-delta';
           d.textContent = `${v - ref >= 0 ? '+' : ''}${valueText(name, v - ref)}`;
-          td.append(d);
+          value.append(d);
         }
         row.append(td);
       });
@@ -549,7 +571,7 @@
     renderPresets();
   }
 
-  xSelect.addEventListener('change', () => { xAxis = xSelect.value; range = null; if (xAxis) moving = false; setMoving(moving); markDirty(); });
+  xSelect.addEventListener('change', () => { xAxis = xSelect.value; range = null; mark = null; if (xAxis) moving = false; setMoving(moving); markDirty(); });
 
   function presets() {
     const all = union().filter((c) => !c.constant && !c.text);
@@ -679,30 +701,54 @@
   // ---- saving and merging (owner) ------------------------------------------------------------------------------------------------------
   const state = () => ({ title: null, xAxis: xAxis || null, channels: names, items: items.map((it) => ({ logPublicId: it.publicId, start: it.start, offset: it.offset })) });
 
-  async function post(handler, body) {
+  async function post(handler, body, timeout) {
     const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
     return fetch(`/v/${encodeURIComponent(meta.publicId)}?handler=${handler}`, {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', RequestVerificationToken: token || '' },
       body: JSON.stringify(body),
+      signal: timeout ? AbortSignal.timeout?.(timeout) : undefined,
     });
   }
 
   async function save() {
-    const res = await post('Save', state());
+    const at = edits;
     const label = $('[data-save-state]');
-    if (res.ok) { dirty = false; $('[data-save]').disabled = true; label.textContent = 'Gespeichert'; }
-    else label.textContent = 'Speichern fehlgeschlagen';
-    return res.ok;
+    const ok = await post('Save', state(), 20000).then((res) => res.ok, () => false); // no network or no answer: failed, too
+    if (!ok) label.textContent = 'Speichern fehlgeschlagen';
+    else if (edits === at) { dirty = false; $('[data-save]').disabled = true; label.textContent = 'Gespeichert'; }
+    return ok;
   }
   $('[data-save]')?.addEventListener('click', save);
+
+  // The properties (title, visibility) are a form of their own, and sending it loads the page again: what was aligned is saved first, so
+  // this "Speichern" loses nothing either. When that fails, nothing is sent and the form says so.
+  const props = document.querySelector('[data-props]');
+  let sending = false;
+  props?.addEventListener('submit', async (e) => {
+    if (!dirty) return;
+    e.preventDefault();
+    if (sending) return;
+    sending = true;
+    const error = props.querySelector('[data-props-error]');
+    const button = props.querySelector('[type="submit"]');
+    error.hidden = true;
+    button.classList.add('is-loading');
+    button.setAttribute('aria-busy', 'true');
+    let ok = true;
+    while (ok && dirty) ok = await save(); // again when something changed meanwhile
+    sending = false;
+    button.classList.remove('is-loading');
+    button.removeAttribute('aria-busy');
+    if (ok) props.requestSubmit(); else error.hidden = false;
+  });
 
   // The comparison is saved first (its alignment is what the merged log is made of), then the new log opens.
   const mergeButton = $('[data-merge]');
   mergeButton?.addEventListener('click', async () => {
     mergeButton.disabled = true;
     try {
-      if (dirty && !(await save())) return;
+      while (dirty) if (!(await save())) return; // again when something changed meanwhile
       const res = await post('Merge', state());
       const answer = await res.json().catch(() => ({}));
       if (res.ok && answer.url) { window.location.href = answer.url; return; }
