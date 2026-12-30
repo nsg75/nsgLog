@@ -3,7 +3,7 @@
 Stand 29.12.2026, geprüft wurde Version 0.5.0 (`db2cce1`). Schwerpunkt: Darstellung und Bedienung am Handy, dazu Fehler, die dabei im Code
 aufgefallen sind.
 
-**Nachtrag 30.12.2026:** Die fünf hohen Punkte (L1 bis L5) sind in 0.5.1 behoben, mitbehoben sind Teile von L14 und L42. Alles andere ist offen.
+**Nachtrag 30.12.2026:** Die fünf hohen Punkte (L1 bis L5) und L56 sind in 0.5.1 behoben, mitbehoben sind Teile von L14 und L42. Alles andere ist offen.
 Die Beschreibungen unten zeigen den Stand davor.
 
 ## Ergebnis
@@ -235,11 +235,11 @@ Lösung: Nach Schlüssel gruppieren und Werte verbinden. In `Upload.cshtml.cs` F
 | L54 | Service Worker behält alte Dateien im Speicher | `sw.js:15` | Einträge mit altem `?v=` löschen, `/icon` nicht speichern |
 | L55 | Grüne Statusleiste passt nicht zur grauen Kopfleiste | `Pages/Shared/_Head.cshtml:5` | Farbe der Kopfleiste setzen, oder MatUi ab 0.13.1 |
 
-**Beim Beheben gefunden (30.12.2026), offen:**
+**Beim Beheben gefunden (30.12.2026), behoben in 0.5.1:**
 
 | Nr. | Problem | Stelle | Lösung |
 |---|---|---|---|
-| L56 | Mit MatIdentity wirken `?local=1`, `?signedOut=1` und `?ssoError=1` nicht, nur `true` wird gelesen: „Lokal anmelden“ und Abmelden führen wieder zu MatIdentity ✔ | `Pages/Account/Login.cshtml.cs:17` | Werte selbst aus der Adresse lesen, wie nsgVaultSync 0.1.1 |
+| L56 | Mit MatIdentity wirken `?local=1`, `?signedOut=1` und `?ssoError=1` nicht, nur `true` wird gelesen: „Lokal anmelden“ und Abmelden führen wieder zu MatIdentity ✔ | `Pages/Account/Login.cshtml.cs` | Werte selbst aus der Adresse lesen, wie nsgVaultSync 0.1.1 |
 
 ## Was gut ist
 
