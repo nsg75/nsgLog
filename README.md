@@ -70,7 +70,8 @@ MegaSquirt `.mlg`, Link `.llg`, Hondata `.fpdl`/`.kdl`, Dragy `.dragy`). Für di
 | `MAT_FRAME_ANCESTORS` | wer nsgLog in einem Rahmen zeigen darf (MatOS) |
 
 Mit MatIdentity: Rücksprung `/signin-oidc`, nach dem Abmelden `/signout-callback-oidc`, Back-Channel-Logout `/signout-backchannel`.
-Die lokale Anmeldung bleibt unter `/Account/Login?local=1`.
+Die lokale Anmeldung bleibt unter `/Account/Login?local=1`. Ihr Formular lässt sich von einer Adresse höchstens **zehnmal pro Minute** absenden, das
+Öffnen der Seite und die Anmeldung über MatIdentity zählen nicht.
 
 ## Entwickeln
 

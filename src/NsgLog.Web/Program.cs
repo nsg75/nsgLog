@@ -106,6 +106,13 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = LogService.MaxFileBytes + 1024 * 1024);
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = LogService.MaxFileBytes + 1024 * 1024);
 
+// The sign-in form is sent at most a few times a minute from the same address.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy(SubmitLimit.Policy, SubmitLimit.Partition);
+});
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())

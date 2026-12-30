@@ -3,7 +3,7 @@
 Stand 29.12.2026, geprüft wurde Version 0.5.0 (`db2cce1`). Schwerpunkt: Darstellung und Bedienung am Handy, dazu Fehler, die dabei im Code
 aufgefallen sind.
 
-**Nachtrag 30.12.2026:** Die fünf hohen Punkte (L1 bis L5) und L56 sind in 0.5.1 behoben, mitbehoben sind Teile von L14 und L42. Alles andere ist offen.
+**Nachtrag 30.12.2026:** Die fünf hohen Punkte (L1 bis L5) und L56 sind in 0.5.1 behoben, mitbehoben sind Teile von L14 und L42, in 0.5.2 ein Teil von L24. Alles andere ist offen.
 Die Beschreibungen unten zeigen den Stand davor.
 
 ## Ergebnis
@@ -111,6 +111,7 @@ Lösung: In einem Skript für alle Seiten bei `[data-copy]` `MatUi.toast('Link k
 Passt das Formular nicht mehr zur Sitzung, kommt Status 400 ohne Inhalt. Die Fehlerseite wird als POST erneut ausgeführt und scheitert selbst an der
 Token-Prüfung. In der installierten App gibt es dann keinen Weg zurück.
 Lösung: `@attribute [IgnoreAntiforgeryToken]` und eigener Text für 400 („Die Seite war zu lange offen“) mit Knopf „Anmelden“. Betrifft auch nsgVaultSync.
+Stand 0.5.2: Die Fehlerseite erscheint statt der leeren Seite. Der eigene Text für 400 und der Knopf „Anmelden“ fehlen noch.
 
 **L25 · Geteilter Link ohne Anmeldung endet in „Diese Seite gibt es nicht“** · `Pages/Error.cshtml:10` · klein · ✔
 Wer einen Link auf ein Log für angemeldete Benutzer öffnet, bekommt keinen Hinweis auf die Anmeldung, und danach ist der Link verloren.

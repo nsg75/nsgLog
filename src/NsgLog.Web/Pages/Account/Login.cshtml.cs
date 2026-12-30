@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
+using NsgLog.Web.Infrastructure;
 using NsgLog.Web.Services;
 
 namespace NsgLog.Web.Pages.Account;
@@ -12,6 +14,7 @@ namespace NsgLog.Web.Pages.Account;
 /// The sign-in: with MatIdentity on it goes straight there (no click), unless <c>?local=1</c>, <c>?signedOut=1</c> or <c>?ssoError=1</c>;
 /// the local form stays the way in when MatIdentity is down. An account whose address MatIdentity names is linked after its password.
 /// </summary>
+[EnableRateLimiting(SubmitLimit.Policy)]
 public sealed class LoginModel(AccountService accounts, MatPlatformSettings platform, ILogger<LoginModel> logger) : PageModel
 {
     [BindProperty(SupportsGet = true)] public string? ReturnUrl { get; set; }
